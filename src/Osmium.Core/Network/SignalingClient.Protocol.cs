@@ -571,6 +571,10 @@ public sealed partial class SignalingClient : IDisposable
                                              er.ValueKind == JsonValueKind.True,
                         RelayOnly = root.TryGetProperty("relayOnly", out var relayOnly) &&
                                     relayOnly.ValueKind == JsonValueKind.True,
+                        AuxOnly = root.TryGetProperty("requestedProfile", out var reqProf) &&
+                                  reqProf.ValueKind == JsonValueKind.Object &&
+                                  reqProf.TryGetProperty("auxOnly", out var auxOnlyProp) &&
+                                  auxOnlyProp.ValueKind == JsonValueKind.True,
                         EnableEncryption = !root.TryGetProperty("enableEncryption", out var ce) ||
                                            ce.ValueKind != JsonValueKind.False,
                         SameAccountVerified = root.TryGetProperty("sameAccountVerified", out var sav) &&

@@ -218,14 +218,47 @@ public sealed class AuxTransferChannel : IDisposable
     internal Func<byte[], Task<bool>>? PortPacketReceived { get; set; }
     internal Action<byte[]>? WorkspaceControlReceived { get; set; }
     internal Func<uint, long, WorkspaceFileSink?>? OpenWorkspaceFile { get; set; }
+    public Action<byte[]>? UdpTunnelReceived { get; set; }
+    public Func<byte[], int, bool>? SendUdpTunnel { get; set; }
+    public Func<int>? GetTransportRoute { get; set; }
     private FileWorkspace? _fileWorkspaceHost;
 
-    internal void EnableFileWorkspaceHost(Func<bool> direct, Func<bool> canReceive, Func<bool> canSend) =>
-        _fileWorkspaceHost = FileWorkspace.ForHost(this, ReceivedFilesDirectory, direct, canReceive, canSend);
+    public void HandleIncomingUdpTunnelPacket(byte[] packet)
+    {
+        if (Volatile.Read(ref _disposed) != 0 || packet == null || packet.Length == 0) return;
+        try
+        {
+            UdpTunnelReceived?.Invoke(packet);
+        }
+        catch (Exception ex)
+        {
+            _log?.Warn($"UdpTunnel packet dispatch error: {ex.Message}");
+        }
+    }
 
-    internal void EnablePortMappingHost(Func<string, int, CancellationToken, Task<bool>> approve,
-        Func<CancellationToken, Task<bool>>? approveShell) =>
-        _portMappingHost = new PortMappingHost(this, approve, approveShell);
+    internal void EnableFileWorkspaceHost(
+        Func<bool> direct,
+        Func<bool> canReceive,
+        Func<bool> canSend,
+        bool allowFullDiskBrowse = false,
+        bool allowRelay = true,
+        bool isServiceHostMode = false) =>
+        _fileWorkspaceHost = FileWorkspace.ForHost(
+            this,
+            ReceivedFilesDirectory,
+            direct,
+            canReceive,
+            canSend,
+            allowFullDiskBrowse,
+            allowRelay,
+            isServiceHostMode);
+
+    internal void EnablePortMappingHost(
+        Func<string, int, CancellationToken, Task<bool>>? approve,
+        Func<CancellationToken, Task<bool>>? approveShell,
+        bool autoApprove = false,
+        bool allowLanTargets = false) =>
+        _portMappingHost = new PortMappingHost(this, approve, approveShell, autoApprove, allowLanTargets);
 
     public AuxTransferChannel(
         bool isController,

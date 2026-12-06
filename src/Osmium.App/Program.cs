@@ -369,6 +369,9 @@ public static class Program
                 Thread.Sleep(250);
             }
 
+            engine.Coordinator.DisconnectAllUtilitySessions(
+                notifyPeers: true,
+                reason: "Service host yielded to user session");
             ServiceAutoStartHelper.SetNativeEventState(streamingEvt, false);
             return 0;
         }

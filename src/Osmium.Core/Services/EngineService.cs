@@ -95,6 +95,11 @@ public sealed class EngineService : IDisposable
         get;
     }
 
+    public DeviceAuxSessionManager AuxSessionManager
+    {
+        get;
+    }
+
     public DeviceWallpaperStore DeviceWallpapers
     {
         get;
@@ -136,6 +141,7 @@ public sealed class EngineService : IDisposable
         Signaling = new SignalingClient(Logging);
         AccountService = new AccountService(SettingsService, Logging);
         Coordinator = new P2PCoordinator(SettingsService, Signaling, AccountService, Logging);
+        AuxSessionManager = new DeviceAuxSessionManager(Coordinator, Logging);
         DeviceWallpapers = new DeviceWallpaperStore(SettingsService.DataDirectory, Logging);
         RemotePower = new RemotePowerService(SettingsService, AccountService, Coordinator, Logging);
         QuickLaunch = new QuickLaunchHostService(SettingsService, AccountService, Signaling, Coordinator, Logging);
@@ -497,6 +503,7 @@ public sealed class EngineService : IDisposable
 
         _ltokenRefreshTimer.Dispose();
         QuickLaunch.Dispose();
+        AuxSessionManager.Dispose();
         Coordinator.Dispose();
         Signaling.Dispose();
         AccountService.Dispose();

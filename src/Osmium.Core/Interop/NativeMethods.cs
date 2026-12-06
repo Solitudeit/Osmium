@@ -362,6 +362,13 @@ public delegate int OsmiumHostDriverConfirmDelegate(int actionType);
 public delegate void OsmiumAuxDataDelegate(IntPtr data, int length);
 
 [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+public delegate void OsmiumUdpTunnelDataDelegate(IntPtr data, int length);
+
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+public delegate void OsmiumAuxSessionEndedDelegate(int reasonCode,
+    [MarshalAs(UnmanagedType.LPUTF8Str)] string reasonMessage);
+
+[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
 public delegate int OsmiumRelaySendDelegate(IntPtr data, int length, int isDroppable);
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -383,6 +390,15 @@ public struct OsmiumHostCallbacks
     public IntPtr OnLog;
     public IntPtr OnConfirmDriverAction;
     public IntPtr OnAuxData;
+}
+
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public struct OsmiumAuxSessionCallbacks
+{
+    public IntPtr OnAuxData;
+    public IntPtr OnUdpTunnelData;
+    public IntPtr OnEnded;
+    public IntPtr OnLog;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -591,12 +607,25 @@ public static class NativeMethods
         int timeoutMs,
         out int outPayloadLen);
 
+    public const ushort AuthReservedAuxOnly = 0x0001;
+    public const ushort AuthReservedUdpTunnel = 0x0002;
+    public const ushort LocalAuthReservedCaps = AuthReservedAuxOnly | AuthReservedUdpTunnel;
+
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int Osmium_AuthenticateClient(
         IntPtr transport,
         byte[] authTag32,
         in OsmiumClientConfig requestedProfile,
         int timeoutMs);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_AuthenticateClientEx(
+        IntPtr transport,
+        byte[] authTag32,
+        in OsmiumClientConfig requestedProfile,
+        ushort requestReservedFlags,
+        int timeoutMs,
+        out ushort outPeerReservedFlags);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int Osmium_WaitClientAuthHost(
@@ -606,6 +635,16 @@ public static class NativeMethods
         int hasFixedCode,
         int timeoutMs,
         out OsmiumClientConfig outNegotiatedProfile);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_WaitClientAuthHostEx(
+        IntPtr transport,
+        byte[] expectedTempTag32,
+        byte[] expectedFixedTag32,
+        int hasFixedCode,
+        int timeoutMs,
+        out OsmiumClientConfig outNegotiatedProfile,
+        out ushort outClientReservedFlags);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int Osmium_StartHostSession(
@@ -626,6 +665,34 @@ public static class NativeMethods
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int Osmium_HostSendAuxData(IntPtr hostHandle, byte[] data, int length);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void Osmium_HostSetUdpTunnelCallback(IntPtr hostHandle,
+        OsmiumUdpTunnelDataDelegate? callback);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_HostSendUdpTunnelData(IntPtr hostHandle, byte[] data, int length);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_StartAuxSession(
+        IntPtr transport,
+        int isHost,
+        in OsmiumAuxSessionCallbacks callbacks,
+        out IntPtr outAuxHandle);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void Osmium_StopAuxSession(
+        IntPtr auxHandle,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? reasonUtf8);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_AuxSendAuxData(IntPtr auxHandle, byte[] data, int length);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_AuxSendUdpTunnelData(IntPtr auxHandle, byte[] data, int length);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_AuxGetTransportRoute(IntPtr auxHandle);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int Osmium_StartClientEmbedded(
@@ -728,6 +795,13 @@ public static class NativeMethods
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int Osmium_ClientSendAuxData(IntPtr clientHandle, byte[] data, int length);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void Osmium_ClientSetUdpTunnelCallback(IntPtr clientHandle,
+        OsmiumUdpTunnelDataDelegate? callback);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int Osmium_ClientSendUdpTunnelData(IntPtr clientHandle, byte[] data, int length);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int Osmium_RunClientSession(

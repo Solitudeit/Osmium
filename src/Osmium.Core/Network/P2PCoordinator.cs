@@ -336,6 +336,8 @@ public sealed class RemoteSessionLaunchArgs
 
     public bool Encrypted { get; init; }
 
+    public bool PeerSupportsUdpTunnel { get; init; }
+
     public Action<IntPtr>? OnClientHandleReady
     {
         get;
@@ -473,6 +475,7 @@ public sealed partial class P2PCoordinator : IDisposable
     private OsmiumHostEndedDelegate? _hostEndedDelegate;
     private OsmiumHostDriverConfirmDelegate? _hostDriverConfirmDelegate;
     private OsmiumAuxDataDelegate? _hostAuxDataDelegate;
+    private OsmiumUdpTunnelDataDelegate? _hostUdpTunnelDelegate;
     private AuxTransferChannel? _hostAuxChannel;
     private CancellationTokenSource? _hostClipboardWatchCts;
     private volatile bool _hostViewOnlySession;
@@ -1920,14 +1923,20 @@ public sealed partial class P2PCoordinator : IDisposable
                     ? Tr("Conn_VerifyingRelay", "Cloud relay active, verifying access code...")
                     : Tr("Conn_VerifyingDirect", "Direct channel active, verifying access code..."));
                 int authRes;
+                ushort peerReservedFlags = 0;
                 try
                 {
                     int authTimeoutMs = transportRoute == 4
                         ? 10000
                         : (relayFallbackTcs.Task.IsCompleted ? 2500 : 5000);
-                    authRes = await Task.Run(
-                        () => NativeMethods.Osmium_AuthenticateClient(transport, authTag, in clientCfg, authTimeoutMs),
-                        ct);
+                    authRes = await Task.Run(() =>
+                    {
+                        int r = NativeMethods.Osmium_AuthenticateClientEx(
+                            transport, authTag, in clientCfg, NativeMethods.AuthReservedUdpTunnel, authTimeoutMs,
+                            out ushort flags);
+                        peerReservedFlags = flags;
+                        return r;
+                    }, ct);
 
                     if (authRes == 0 && transportRoute != 4 && relayFallbackAllowed)
                     {
@@ -1939,9 +1948,14 @@ public sealed partial class P2PCoordinator : IDisposable
                                 _signaling.RelayBitrateLimitKbps(sessionId));
                             ReportStage(
                                 Tr("Conn_VerifyingRelay", "Cloud relay active, verifying access code..."));
-                            authRes = await Task.Run(
-                                () => NativeMethods.Osmium_AuthenticateClient(transport, authTag, in clientCfg, 10000),
-                                ct);
+                            authRes = await Task.Run(() =>
+                            {
+                                int r = NativeMethods.Osmium_AuthenticateClientEx(
+                                    transport, authTag, in clientCfg, NativeMethods.AuthReservedUdpTunnel, 10000,
+                                    out ushort flags);
+                                peerReservedFlags = flags;
+                                return r;
+                            }, ct);
                         }
                     }
                     else if (authRes == 0 && !relayFallbackAllowed)
@@ -2045,6 +2059,7 @@ public sealed partial class P2PCoordinator : IDisposable
                         InitialConfig = clientCfg,
                         KcpEnabled = effectiveKcp,
                         Encrypted = clientEncrypt,
+                        PeerSupportsUdpTunnel = (peerReservedFlags & NativeMethods.AuthReservedUdpTunnel) != 0,
                         OnClientHandleReady = handle =>
                         {
                             bool attachNow = false;

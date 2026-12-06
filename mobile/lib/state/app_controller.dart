@@ -13,6 +13,7 @@ import 'package:osmium_mobile/services/account/account_service.dart';
 import 'package:osmium_mobile/services/engine/osmium_engine.dart';
 import 'package:osmium_mobile/services/engine/platform_bridge.dart';
 import 'package:osmium_mobile/services/network/wake_on_lan_service.dart';
+import 'package:osmium_mobile/services/session/device_aux_session_manager.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
 import 'package:osmium_mobile/services/storage/device_wallpaper_store.dart';
 import 'package:osmium_mobile/services/storage/secure_storage_service.dart';
@@ -1107,5 +1108,16 @@ final appControllerProvider = ChangeNotifierProvider<AppController>((ref) {
     signaling: ref.read(signalingClientProvider),
     platformBridge: ref.read(platformBridgeProvider),
     wallpaperStore: ref.read(deviceWallpaperStoreProvider),
+  );
+});
+
+final deviceAuxSessionManagerProvider =
+    ChangeNotifierProvider<DeviceAuxSessionManager>((ref) {
+  final app = ref.read(appControllerProvider);
+  return DeviceAuxSessionManager(
+    signaling: ref.read(signalingClientProvider),
+    engine: ref.read(osmiumEngineProvider),
+    getSettings: () => app.settings,
+    getLtoken: () => app.accountService.currentLtoken,
   );
 });

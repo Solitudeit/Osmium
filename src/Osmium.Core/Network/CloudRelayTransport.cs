@@ -26,6 +26,8 @@ public sealed class CloudRelayTransport : IDisposable
     private const int DefaultMaxSendWindowBytes = 1024 * 1024;
     private const int DefaultSilenceTimeoutMs = 4000;
     private const int MaxQueuedAudioPackets = 8;
+    internal const int MaxQueuedUdpTunnelPackets = 64;
+    internal const int DropGroupUdpTunnel = int.MinValue;
     private const int MaxIncomingFrameBytes = 131072;
     private const int SocketBufferBytes = 1024 * 1024;
 
@@ -52,6 +54,9 @@ public sealed class CloudRelayTransport : IDisposable
     private readonly object _audioQueueLock = new();
     private readonly Queue<(byte[] Buf, int Len)> _audioQueue = new();
     private int _queuedAudioCount;
+    private readonly object _udpTunnelQueueLock = new();
+    private readonly Queue<(byte[] Buf, int Len)> _udpTunnelQueue = new();
+    private int _queuedUdpTunnelCount;
     private readonly object _videoQueueLock = new();
     private readonly Queue<(byte[] Buf, int Len, int GroupId, long QueuedAt)> _videoQueue = new();
     private RelaySendWindow _sendWindow = new(Volatile.Read(ref s_maxSendWindowBytes));
@@ -658,6 +663,12 @@ public sealed class CloudRelayTransport : IDisposable
                 Volatile.Write(ref _queuedAudioCount, _audioQueue.Count);
             }
         }
+        else if (dropGroupId == DropGroupUdpTunnel)
+        {
+            byte[] rentedUdp = ArrayPool<byte>.Shared.Rent(length);
+            Marshal.Copy(dataPtr, rentedUdp, 0, length);
+            EnqueueUdpTunnelRented(rentedUdp, length);
+        }
         else
         {
             bool isKeyframe = dropGroupId <= -2;
@@ -744,6 +755,48 @@ public sealed class CloudRelayTransport : IDisposable
             }
         }
     }
+
+    internal void EnqueueUdpTunnelRented(byte[] rentedUdp, int length)
+    {
+        lock (_udpTunnelQueueLock)
+        {
+            while (_udpTunnelQueue.Count >= MaxQueuedUdpTunnelPackets)
+            {
+                var staleUdp = _udpTunnelQueue.Dequeue();
+                ArrayPool<byte>.Shared.Return(staleUdp.Buf);
+            }
+
+            _udpTunnelQueue.Enqueue((rentedUdp, length));
+            Volatile.Write(ref _queuedUdpTunnelCount, _udpTunnelQueue.Count);
+        }
+    }
+
+    internal bool TryDequeueUdpTunnelPacket(out (byte[] Buf, int Len) item)
+    {
+        if (Volatile.Read(ref _queuedUdpTunnelCount) == 0)
+        {
+            item = default;
+            return false;
+        }
+
+        lock (_udpTunnelQueueLock)
+        {
+            if (_udpTunnelQueue.Count > 0)
+            {
+                item = _udpTunnelQueue.Dequeue();
+                Volatile.Write(ref _queuedUdpTunnelCount, _udpTunnelQueue.Count);
+                return true;
+            }
+
+            Volatile.Write(ref _queuedUdpTunnelCount, 0);
+        }
+
+        item = default;
+        return false;
+    }
+
+    internal int QueuedUdpTunnelCount => Volatile.Read(ref _queuedUdpTunnelCount);
+    internal int DroppedVideoGroupId => Volatile.Read(ref _droppedVideoGroupId);
 
     private bool TryDequeueAudioPacket(out (byte[] Buf, int Len) item)
     {
@@ -887,10 +940,34 @@ public sealed class CloudRelayTransport : IDisposable
                         }
                     }
 
+                    while (offset < MaxBatchPayloadBytes &&
+                           _ctrlQueue.IsEmpty &&
+                           Volatile.Read(ref _queuedAudioCount) == 0 &&
+                           TryDequeueUdpTunnelPacket(out var udp))
+                    {
+                        try
+                        {
+                            int needed = 2 + udp.Len;
+                            if (offset > 0 && offset + needed > MaxBatchPayloadBytes)
+                            {
+                                await SendBatchAsync(offset);
+                                offset = 0;
+                            }
+
+                            BinaryPrimitives.WriteUInt16LittleEndian(batchBuf.AsSpan(offset, 2), (ushort)udp.Len);
+                            Buffer.BlockCopy(udp.Buf, 0, batchBuf, offset + 2, udp.Len);
+                            offset += needed;
+                        }
+                        finally
+                        {
+                            ArrayPool<byte>.Shared.Return(udp.Buf);
+                        }
+                    }
 
                     while (offset < MaxBatchPayloadBytes &&
                            _ctrlQueue.IsEmpty &&
                            Volatile.Read(ref _queuedAudioCount) == 0 &&
+                           Volatile.Read(ref _queuedUdpTunnelCount) == 0 &&
                            TryDequeueVideoChunk(Volatile.Read(ref _flowControl) && _isHost
                                ? Math.Min(MaxBatchPayloadBytes, _sendWindow.Available) - offset
                                : int.MaxValue, out var vid))
@@ -913,7 +990,9 @@ public sealed class CloudRelayTransport : IDisposable
                             ArrayPool<byte>.Shared.Return(vid.Buf);
                         }
 
-                        if (!_ctrlQueue.IsEmpty || Volatile.Read(ref _queuedAudioCount) > 0)
+                        if (!_ctrlQueue.IsEmpty ||
+                            Volatile.Read(ref _queuedAudioCount) > 0 ||
+                            Volatile.Read(ref _queuedUdpTunnelCount) > 0)
                         {
                             break;
                         }
@@ -1169,6 +1248,17 @@ public sealed class CloudRelayTransport : IDisposable
             }
 
             _queuedVideoBytes = 0;
+        }
+
+        lock (_udpTunnelQueueLock)
+        {
+            while (_udpTunnelQueue.Count > 0)
+            {
+                var udp = _udpTunnelQueue.Dequeue();
+                ArrayPool<byte>.Shared.Return(udp.Buf);
+            }
+
+            Volatile.Write(ref _queuedUdpTunnelCount, 0);
         }
     }
 

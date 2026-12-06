@@ -16,8 +16,10 @@ internal sealed class PortMappingHost : IDisposable
     }
 
     private readonly AuxTransferChannel _channel;
-    private readonly Func<string, int, CancellationToken, Task<bool>> _approve;
+    private readonly Func<string, int, CancellationToken, Task<bool>>? _approve;
     private readonly Func<CancellationToken, Task<bool>>? _approveShell;
+    private readonly bool _autoApprove;
+    private readonly bool _allowLanTargets;
     private readonly CancellationTokenSource _stop = new();
     private readonly object _gate = new();
     private readonly Dictionary<uint, (string Address, int Port)> _rules = new();
@@ -27,12 +29,18 @@ internal sealed class PortMappingHost : IDisposable
     private bool _approvalVisible;
     private bool _closed;
 
-    internal PortMappingHost(AuxTransferChannel channel, Func<string, int, CancellationToken, Task<bool>> approve,
-        Func<CancellationToken, Task<bool>>? approveShell)
+    internal PortMappingHost(
+        AuxTransferChannel channel,
+        Func<string, int, CancellationToken, Task<bool>>? approve,
+        Func<CancellationToken, Task<bool>>? approveShell,
+        bool autoApprove = false,
+        bool allowLanTargets = false)
     {
         _channel = channel;
         _approve = approve;
         _approveShell = approveShell;
+        _autoApprove = autoApprove;
+        _allowLanTargets = allowLanTargets;
         channel.PortPacketReceived = ReceiveAsync;
     }
 

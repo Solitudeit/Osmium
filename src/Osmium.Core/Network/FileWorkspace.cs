@@ -44,6 +44,9 @@ public sealed class FileWorkspace : IDisposable
     private readonly Func<bool> _direct;
     private readonly Func<bool> _canReceive;
     private readonly Func<bool> _canSend;
+    private readonly bool _allowFullDiskBrowse;
+    private readonly bool _allowRelay;
+    private readonly bool _isServiceHostMode;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _closed;
     private readonly ConcurrentDictionary<uint, TaskCompletionSource<Message>> _requests = new();
@@ -58,22 +61,39 @@ public sealed class FileWorkspace : IDisposable
     {
     }
 
-    private FileWorkspace(AuxTransferChannel channel, string? sharedRoot, Func<bool> direct,
-        Func<bool> canReceive, Func<bool> canSend)
+    private FileWorkspace(
+        AuxTransferChannel channel,
+        string? sharedRoot,
+        Func<bool> direct,
+        Func<bool> canReceive,
+        Func<bool> canSend,
+        bool allowFullDiskBrowse = false,
+        bool allowRelay = true,
+        bool isServiceHostMode = false)
     {
         _channel = channel;
         _sharedRoot = sharedRoot;
         _direct = direct;
         _canReceive = canReceive;
         _canSend = canSend;
+        _allowFullDiskBrowse = allowFullDiskBrowse;
+        _allowRelay = allowRelay;
+        _isServiceHostMode = isServiceHostMode;
         _closed = _lifetime.Token;
         channel.WorkspaceControlReceived = HandleMessage;
         channel.OpenWorkspaceFile = OpenFile;
     }
 
-    internal static FileWorkspace ForHost(AuxTransferChannel channel, string root, Func<bool> direct,
-        Func<bool> canReceive, Func<bool> canSend) =>
-        new(channel, root, direct, canReceive, canSend);
+    internal static FileWorkspace ForHost(
+        AuxTransferChannel channel,
+        string root,
+        Func<bool> direct,
+        Func<bool> canReceive,
+        Func<bool> canSend,
+        bool allowFullDiskBrowse = false,
+        bool allowRelay = true,
+        bool isServiceHostMode = false) =>
+        new(channel, root, direct, canReceive, canSend, allowFullDiskBrowse, allowRelay, isServiceHostMode);
 
     public async Task<WorkspaceFolder> ListRemoteAsync(string relative, int offset, CancellationToken cancellationToken)
     {

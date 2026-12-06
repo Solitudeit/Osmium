@@ -31,6 +31,12 @@ public sealed class IncomingConnectEventArgs : EventArgs
         init;
     }
 
+    public bool AuxOnly
+    {
+        get;
+        init;
+    }
+
     public required string SessionId
     {
         get;
@@ -178,6 +184,12 @@ public sealed class ConnectChallengeEventArgs : EventArgs
     }
 
     public bool RelayOnly
+    {
+        get;
+        init;
+    }
+
+    public bool AuxOnly
     {
         get;
         init;
@@ -1208,9 +1220,31 @@ public sealed partial class SignalingClient : IDisposable
         string? ltoken = null,
         bool sameAccountConnect = false,
         bool viewOnly = false,
-        bool relayOnly = false)
+        bool relayOnly = false,
+        bool auxOnly = false)
     {
         using var candDoc = JsonDocument.Parse(string.IsNullOrWhiteSpace(candidatesJson) ? "[]" : candidatesJson);
+        if (auxOnly)
+        {
+            await SendJsonAsync(new
+            {
+                type = "connect_request",
+                sessionId,
+                targetDeviceId,
+                clientName = _deviceName,
+                clientPublicKey = clientPublicKeyBase64,
+                boundAuth = true,
+                enableEncryption,
+                ltoken = string.IsNullOrWhiteSpace(ltoken) ? _ltoken : ltoken,
+                sameAccountConnect,
+                viewOnly,
+                relayOnly,
+                requestedProfile = new { auxOnly = true },
+                candidates = candDoc.RootElement
+            });
+            return;
+        }
+
         await SendJsonAsync(new
         {
             type = "connect_request",

@@ -636,6 +636,89 @@ class NativeBindings {
     }
   }
 
+  static const int kAuthReservedAuxOnly = 0x0001;
+  static const int kAuthReservedUdpTunnel = 0x0002;
+  static const int kEventUdpTunnelData = 10;
+
+  late final int Function(
+    Pointer<Void>,
+    Pointer<Uint8>,
+    Pointer<OsmiumMobileClientConfigStruct>,
+    int,
+    int,
+    Pointer<Uint16>,
+    Pointer<Utf8>,
+    int,
+  )? authenticateClientEx = _lookupAuthenticateClientEx();
+
+  int Function(
+    Pointer<Void>,
+    Pointer<Uint8>,
+    Pointer<OsmiumMobileClientConfigStruct>,
+    int,
+    int,
+    Pointer<Uint16>,
+    Pointer<Utf8>,
+    int,
+  )? _lookupAuthenticateClientEx() {
+    try {
+      return _lib.lookupFunction<
+        Int32 Function(
+          Pointer<Void>,
+          Pointer<Uint8>,
+          Pointer<OsmiumMobileClientConfigStruct>,
+          Uint16,
+          Int32,
+          Pointer<Uint16>,
+          Pointer<Utf8>,
+          Int32,
+        ),
+        int Function(
+          Pointer<Void>,
+          Pointer<Uint8>,
+          Pointer<OsmiumMobileClientConfigStruct>,
+          int,
+          int,
+          Pointer<Uint16>,
+          Pointer<Utf8>,
+          int,
+        )
+      >('OsmiumMobile_AuthenticateClientEx');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  late final int Function(Pointer<Void>, Pointer<Pointer<Void>>)?
+      startAuxSession = _lookupStartAuxSession();
+
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)?
+      _lookupStartAuxSession() {
+    try {
+      return _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+        int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+      >('OsmiumMobile_StartAuxSession');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  late final int Function(Pointer<Void>, Pointer<Uint8>, int)?
+      sendUdpTunnelData = _lookupSendUdpTunnelData();
+
+  int Function(Pointer<Void>, Pointer<Uint8>, int)?
+      _lookupSendUdpTunnelData() {
+    try {
+      return _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Uint8>, Int32),
+        int Function(Pointer<Void>, Pointer<Uint8>, int)
+      >('OsmiumMobile_SendUdpTunnelData');
+    } catch (_) {
+      return null;
+    }
+  }
+
   late final void Function(Pointer<Void>, int, int) setVirtualAudio;
   late final void Function(Pointer<Void>, int) setMicCaptureEnabled;
   late final void Function(Pointer<Void>, int) setTextFocusTracking;

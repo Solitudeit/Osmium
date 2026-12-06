@@ -1234,6 +1234,7 @@ class SignalingClient {
     required bool sameAccountConnect,
     required bool viewOnly,
     bool relayOnly = false,
+    bool auxOnly = false,
     bool extendedDisplay = false,
     Map<String, dynamic>? extendedDisplaySpec,
   }) {
@@ -1246,6 +1247,7 @@ class SignalingClient {
       'boundAuth': true,
       'enableEncryption': enableEncryption,
       if (relayOnly) 'relayOnly': true,
+      if (auxOnly) 'requestedProfile': const <String, dynamic>{'auxOnly': true},
       'ltoken': ltoken.isNotEmpty ? ltoken : _ltoken,
       'sameAccountConnect': sameAccountConnect,
       'viewOnly': viewOnly,

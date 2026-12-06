@@ -502,25 +502,65 @@ class OsmiumEngine {
     required OsmiumSettings settings,
     int timeoutMs = 6000,
   }) {
+    final (status, _, err) = authenticateClientEx(
+      transport: transport,
+      authTag32: authTag32,
+      settings: settings,
+      requestReservedFlags: NativeBindings.kAuthReservedUdpTunnel,
+      timeoutMs: timeoutMs,
+    );
+    return (status, err);
+  }
+
+  /// Extended authentication carrying [requestReservedFlags] in
+  /// `AuthRequestPayload.hdr.reserved` and returning the peer's
+  /// `AuthResponsePayload.hdr.reserved` capability bits (0 on v1.3.0 hosts).
+  (int status, int peerReservedFlags, String error) authenticateClientEx({
+    required Pointer<Void> transport,
+    required Uint8List authTag32,
+    OsmiumSettings? settings,
+    int requestReservedFlags = NativeBindings.kAuthReservedUdpTunnel,
+    int timeoutMs = 6000,
+  }) {
     final b = _bindings;
-    if (b == null || transport == nullptr) return (0, OsmiumI18n.current.engineIsnTReady);
+    if (b == null || transport == nullptr) {
+      return (0, 0, OsmiumI18n.current.engineIsnTReady);
+    }
     final tagPtr = calloc<Uint8>(32);
-    final cfgPtr = _allocConfig(settings);
+    final cfgPtr = _allocConfig(settings ?? const OsmiumSettings());
+    final outFlags = calloc<Uint16>();
     final errBuf = calloc<Uint8>(512);
     try {
       tagPtr.asTypedList(32).setAll(0, authTag32.take(32));
-      final status = b.authenticateClient(
-        transport,
-        tagPtr,
-        cfgPtr,
-        timeoutMs,
-        errBuf.cast<Utf8>(),
-        512,
-      );
-      return (status, errBuf.cast<Utf8>().toDartString());
+      final fnEx = b.authenticateClientEx;
+      final int status;
+      if (fnEx != null) {
+        status = fnEx(
+          transport,
+          tagPtr,
+          cfgPtr,
+          requestReservedFlags,
+          timeoutMs,
+          outFlags,
+          errBuf.cast<Utf8>(),
+          512,
+        );
+      } else {
+        outFlags.value = 0;
+        status = b.authenticateClient(
+          transport,
+          tagPtr,
+          cfgPtr,
+          timeoutMs,
+          errBuf.cast<Utf8>(),
+          512,
+        );
+      }
+      return (status, outFlags.value, errBuf.cast<Utf8>().toDartString());
     } finally {
       calloc.free(tagPtr);
       calloc.free(cfgPtr);
+      calloc.free(outFlags);
       calloc.free(errBuf);
     }
   }
@@ -545,6 +585,21 @@ class OsmiumEngine {
       return outSession.value;
     } finally {
       calloc.free(cfgPtr);
+      calloc.free(outSession);
+    }
+  }
+
+  /// Starts a headless Aux-Only utility session (no video decoder, no audio).
+  Pointer<Void>? startAuxSession({required Pointer<Void> transport}) {
+    final b = _bindings;
+    final fn = b?.startAuxSession;
+    if (b == null || fn == null || transport == nullptr) return null;
+    final outSession = calloc<Pointer<Void>>();
+    try {
+      final ok = fn(transport, outSession);
+      if (ok == 0 || outSession.value == nullptr) return null;
+      return outSession.value;
+    } finally {
       calloc.free(outSession);
     }
   }
@@ -836,6 +891,20 @@ class OsmiumEngine {
     try {
       ptr.asTypedList(data.length).setAll(0, data);
       return (_bindings?.sendAuxData(session, ptr, data.length) ?? 0) != 0;
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  bool sendUdpTunnelData(Pointer<Void>? session, Uint8List data) {
+    final fn = _bindings?.sendUdpTunnelData;
+    if (fn == null || session == null || session == nullptr || data.isEmpty) {
+      return false;
+    }
+    final ptr = calloc<Uint8>(data.length);
+    try {
+      ptr.asTypedList(data.length).setAll(0, data);
+      return fn(session, ptr, data.length) != 0;
     } finally {
       calloc.free(ptr);
     }

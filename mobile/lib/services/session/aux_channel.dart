@@ -109,10 +109,14 @@ class _IncomingTransfer {
 class AuxTransferChannel {
   AuxTransferChannel({
     required bool Function(Uint8List data) sendRaw,
+    bool Function(Uint8List data)? sendUdpTunnel,
+    int Function()? getTransportRoute,
     bool reliableUnderlyingTransport = false,
   }) : _startRetransmitMs = reliableUnderlyingTransport ? 600 : 200,
        _chunkRetransmitMs = reliableUnderlyingTransport ? 600 : 140,
-       _maxBurst = reliableUnderlyingTransport ? 20 : 10 {
+       _maxBurst = reliableUnderlyingTransport ? 20 : 10,
+       _sendUdpTunnel = sendUdpTunnel,
+       _getTransportRoute = getTransportRoute {
     _sendRaw = sendRaw;
     _pumpTimer = Timer.periodic(
       const Duration(milliseconds: 20),
@@ -135,6 +139,8 @@ class AuxTransferChannel {
   static final List<int> _crc32Table = _buildCrc32Table();
 
   late final bool Function(Uint8List data) _sendRaw;
+  final bool Function(Uint8List data)? _sendUdpTunnel;
+  final int Function()? _getTransportRoute;
   final int _startRetransmitMs;
   final int _chunkRetransmitMs;
   final int _maxBurst;
@@ -150,6 +156,7 @@ class AuxTransferChannel {
   final _filesReceivedCtrl = StreamController<List<String>>.broadcast();
   final _desktopWallpaperCtrl = StreamController<Uint8List>.broadcast();
   final _portPacketCtrl = StreamController<Uint8List>.broadcast();
+  final _udpTunnelCtrl = StreamController<Uint8List>.broadcast();
   final _progressCtrl = StreamController<AuxTransferProgressEvent>.broadcast();
 
   Stream<String> get clipboardTextStream => _clipboardTextCtrl.stream;
@@ -158,7 +165,22 @@ class AuxTransferChannel {
 
   /// Port mapping control and data packets relayed by the host.
   Stream<Uint8List> get portPacketStream => _portPacketCtrl.stream;
+  Stream<Uint8List> get udpTunnelStream => _udpTunnelCtrl.stream;
   Stream<AuxTransferProgressEvent> get progressStream => _progressCtrl.stream;
+
+  int get transportRoute => _getTransportRoute?.call() ?? 0;
+
+  bool sendUdpTunnelPacket(Uint8List data) {
+    if (_disposed || data.isEmpty) return false;
+    return _sendUdpTunnel?.call(data) ?? false;
+  }
+
+  void handleIncomingUdpTunnelPacket(Uint8List packet) {
+    if (_disposed || packet.isEmpty) return;
+    if (!_udpTunnelCtrl.isClosed) {
+      _udpTunnelCtrl.add(packet);
+    }
+  }
 
   /// Sends one port mapping packet; the host accepts at most 16 KiB plus the
   /// five byte header and rejects anything smaller.

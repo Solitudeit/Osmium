@@ -24,6 +24,12 @@ public sealed partial class P2PCoordinator : IDisposable
             return;
         }
 
+        if (args.AuxOnly)
+        {
+            await HandleIncomingUtilityConnectAsync(args);
+            return;
+        }
+
         try
         {
             if (!EffectiveAllowRemoteControl)
@@ -833,13 +839,14 @@ public sealed partial class P2PCoordinator : IDisposable
                     int hostAuthTimeoutMs = transportRoute == 4
                         ? 12000
                         : (relayFallbackTcs.Task.IsCompleted ? 2500 : 5500);
-                    int authOk = NativeMethods.Osmium_WaitClientAuthHost(
+                    int authOk = NativeMethods.Osmium_WaitClientAuthHostEx(
                         transport,
                         tempTag,
                         fixedTag,
                         hasFixed ? 1 : 0,
                         hostAuthTimeoutMs,
-                        out negotiatedProfile);
+                        out negotiatedProfile,
+                        out _);
 
                     if (authOk != 1 && transportRoute != 4)
                     {
@@ -847,13 +854,14 @@ public sealed partial class P2PCoordinator : IDisposable
                         {
                             effectiveKcp = false;
                             NativeMethods.Osmium_SetTransportKcpEnabled(transport, 0);
-                            authOk = NativeMethods.Osmium_WaitClientAuthHost(
+                            authOk = NativeMethods.Osmium_WaitClientAuthHostEx(
                                 transport,
                                 tempTag,
                                 fixedTag,
                                 hasFixed ? 1 : 0,
                                 12000,
-                                out negotiatedProfile);
+                                out negotiatedProfile,
+                                out _);
                         }
                     }
 
@@ -926,31 +934,60 @@ public sealed partial class P2PCoordinator : IDisposable
                     log: _log,
                     reliableUnderlyingTransport: reliableUnderlying);
 
-                if (hostEncrypt && !viewOnly && ConfirmPortMappingAsync is { } confirmMapping)
+                int fileRoute = transportRoute;
+                auxChannel.SendUdpTunnel = (data, len) =>
+                {
+                    _hostNativeHandleLock.EnterReadLock();
+                    try
+                    {
+                        IntPtr h;
+                        lock (_hostLock) h = _activeHostHandle;
+                        if (h == IntPtr.Zero) return false;
+                        return NativeMethods.Osmium_HostSendUdpTunnelData(h, data, len) != 0;
+                    }
+                    finally
+                    {
+                        _hostNativeHandleLock.ExitReadLock();
+                    }
+                };
+                auxChannel.GetTransportRoute = () => Volatile.Read(ref fileRoute);
+
+                if (hostEncrypt && !viewOnly && s.HostAllowPortMapping)
                 {
                     string peer = string.IsNullOrWhiteSpace(args.ClientName)
                         ? DeviceIdentity.FormatDeviceId(args.ClientDeviceId)
                         : args.ClientName;
+                    var confirmMapping = ConfirmPortMappingAsync;
                     var confirmShell = ConfirmShellAsync;
-                    auxChannel.EnablePortMappingHost((address, port, cancellation) =>
-                        confirmMapping(peer, address, port, cancellation), confirmShell == null ? null :
-                        cancellation => confirmShell(peer, cancellation));
+                    bool autoApproveMapping = args.SameAccountVerified && s.HostPortMappingAutoApproveSameAccount;
+                    auxChannel.EnablePortMappingHost(
+                        confirmMapping == null
+                            ? null
+                            : (address, port, cancellation) => confirmMapping(peer, address, port, cancellation),
+                        confirmShell == null
+                            ? null
+                            : cancellation => confirmShell(peer, cancellation),
+                        autoApprove: autoApproveMapping,
+                        allowLanTargets: s.HostAllowLanPortMapping);
                 }
 
                 auxChannel.GetHostAllowsFileTransfer = () =>
                     !_hostViewOnlySession && _settings.Settings.HostAllowFileTransfer;
 
-                int fileRoute = transportRoute;
                 bool WorkspaceAllowed() => !_hostViewOnlySession && _settings.Settings.HostAllowFileTransfer &&
                                            _hostRemoteFileTransferEnabled;
                 if (hostEncrypt && !viewOnly)
                 {
+                    bool allowFullDisk = args.SameAccountVerified && s.HostAllowFullDiskBrowse;
                     auxChannel.EnableFileWorkspaceHost(
                         () => Volatile.Read(ref fileRoute) is >= 1 and <= 3,
                         () => WorkspaceAllowed() && (FileTransferDirection)_hostRemoteFileTransferDirection !=
                             FileTransferDirection.HostToControllerOnly,
                         () => WorkspaceAllowed() && (FileTransferDirection)_hostRemoteFileTransferDirection !=
-                            FileTransferDirection.ControllerToHostOnly);
+                            FileTransferDirection.ControllerToHostOnly,
+                        allowFullDiskBrowse: allowFullDisk,
+                        allowRelay: true,
+                        isServiceHostMode: _settings.IsServiceHostMode);
                 }
 
                 auxChannel.ValidateIncomingTransfer = (type, totalBytes) =>
@@ -1061,6 +1098,15 @@ public sealed partial class P2PCoordinator : IDisposable
                     System.Runtime.InteropServices.Marshal.Copy(dataPtr, copy, 0, length);
                     ch.HandleIncomingPacket(copy);
                 };
+                _hostUdpTunnelDelegate = (dataPtr, length) =>
+                {
+                    if (dataPtr == IntPtr.Zero || length <= 0) return;
+                    var ch = Volatile.Read(ref _hostAuxChannel);
+                    if (ch == null) return;
+                    byte[] copy = new byte[length];
+                    System.Runtime.InteropServices.Marshal.Copy(dataPtr, copy, 0, length);
+                    ch.HandleIncomingUdpTunnelPacket(copy);
+                };
 
                 var callbacks = new OsmiumHostCallbacks
                 {
@@ -1089,6 +1135,14 @@ public sealed partial class P2PCoordinator : IDisposable
                 {
                     Interlocked.Exchange(ref _hostAuxChannel, null)?.Dispose();
                     return;
+                }
+
+                try
+                {
+                    NativeMethods.Osmium_HostSetUdpTunnelCallback(hostHandle, _hostUdpTunnelDelegate);
+                }
+                catch (EntryPointNotFoundException)
+                {
                 }
 
                 if (WindowsCompatibility.SupportsPrivacyScreen && s.HostAllowPrivacyScreen &&

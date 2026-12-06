@@ -370,6 +370,10 @@ class RemoteSessionController extends ChangeNotifier {
 
   AuxTransferChannel? _auxChannel;
   PortMappingClient? _portMapping;
+  AuxTransferChannel? get auxChannel => _auxChannel;
+  PortMappingClient? get portMapping => _portMapping;
+  bool _peerSupportsUdpTunnel = false;
+  bool get peerSupportsUdpTunnel => _peerSupportsUdpTunnel;
   StreamSubscription<NativeInputEvent>? _nativeInputSub;
   StreamSubscription<(String, String)>? _sessionEndSub;
   StreamSubscription<String>? _relayBitrateSub;
@@ -1881,6 +1885,8 @@ class RemoteSessionController extends ChangeNotifier {
     _portMapping?.dispose();
     _auxChannel = AuxTransferChannel(
       sendRaw: (bytes) => engine.sendAuxData(_sessionHandle, bytes),
+      sendUdpTunnel: (bytes) => engine.sendUdpTunnelData(_sessionHandle, bytes),
+      getTransportRoute: () => engine.getTransportRoute(_transportHandle),
       reliableUnderlyingTransport: _reliableAuxTransport,
     );
     _portMapping = PortMappingClient(
@@ -2002,6 +2008,9 @@ class RemoteSessionController extends ChangeNotifier {
             break;
           case 3: // AuxData
             _auxChannel?.handleIncomingPacket(ev.payload);
+            break;
+          case NativeBindings.kEventUdpTunnelData: // UdpTunnelData (10)
+            _auxChannel?.handleIncomingUdpTunnelPacket(ev.payload);
             break;
           case 6: // HostTextFocus
             final next = HostTextFocus.fromBytes(ev.payload);
