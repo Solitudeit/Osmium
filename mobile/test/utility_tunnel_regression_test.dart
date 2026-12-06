@@ -164,5 +164,92 @@ void main() {
       expect(p1, contains('.osmium-incoming-'));
       expect(p1, endsWith('.part'));
     });
+
+    test('sanitizes Windows-illegal filename characters cleanly', () {
+      expect(
+        FileWorkspaceClient.sanitizeRemoteFileName('Shot_2026-12-07_07:31:00.png'),
+        'Shot_2026-12-07_07_31_00.png',
+      );
+      expect(
+        FileWorkspaceClient.sanitizeRemoteFileName('bad<>name.. '),
+        'bad__name',
+      );
+      expect(
+        FileWorkspaceClient.joinRemotePath('D:/', 'a:b.txt'),
+        'D:/a_b.txt',
+      );
+    });
   });
+
+  group('AuxTransferChannel streaming upload + SACK recovery', () {
+    test('recovers when chunk 0 is dropped and chunk 1 is SACKed first', () async {
+      late AuxTransferChannel sender;
+      late AuxTransferChannel receiver;
+
+      var droppedChunk0 = false;
+      sender = AuxTransferChannel(
+        sendRaw: (pkt) {
+          // Drop the very first transmission of chunk 0 (kind == 12, seq == 0).
+          if (!droppedChunk0 && pkt.length >= 13 && pkt[0] == 12) {
+            final seq = ByteData.sublistView(pkt).getUint32(5, Endian.little);
+            if (seq == 0) {
+              droppedChunk0 = true;
+              return true;
+            }
+          }
+          receiver.handleIncomingPacket(Uint8List.fromList(pkt));
+          return true;
+        },
+      );
+      receiver = AuxTransferChannel(
+        sendRaw: (pkt) {
+          sender.handleIncomingPacket(Uint8List.fromList(pkt));
+          return true;
+        },
+      );
+
+      final received = BytesBuilder(copy: false);
+      var committed = false;
+      receiver.openWorkspaceSink = (grantId, wireTotalBytes) {
+        if (grantId != 77) return null;
+        return _MemorySink(
+          onWrite: received.add,
+          onCommit: () => committed = true,
+        );
+      };
+
+      // 3 chunks (3000 bytes)
+      final payload = Uint8List.fromList(List<int>.generate(3000, (i) => i & 0xFF));
+      final ok = await sender.sendWorkspaceFileStream(
+        workspaceGrant: 77,
+        totalBytes: payload.length,
+        readChunk: (offset, length) async =>
+            Uint8List.sublistView(payload, offset, offset + length),
+      );
+
+      expect(droppedChunk0, isTrue);
+      expect(ok, isTrue);
+      expect(committed, isTrue);
+      expect(received.toBytes(), equals(payload));
+
+      sender.dispose();
+      receiver.dispose();
+    });
+  });
+}
+
+class _MemorySink implements WorkspaceIncomingSink {
+  _MemorySink({required this.onWrite, required this.onCommit});
+
+  final void Function(Uint8List bytes) onWrite;
+  final void Function() onCommit;
+
+  @override
+  void writeChunk(Uint8List bytes) => onWrite(bytes);
+
+  @override
+  Future<void> commit() async => onCommit();
+
+  @override
+  Future<void> abort({required bool keepPart}) async {}
 }

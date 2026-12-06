@@ -53,6 +53,7 @@ class FileTransferContent extends StatefulWidget {
 class _FileTransferContentState extends State<FileTransferContent> {
   late FileWorkspaceClient _workspace;
   List<RemoteWorkspaceRoot> _roots = const [];
+  bool _showingComputer = false;
   String _currentPath = '';
   String _displayPath = '';
   List<RemoteWorkspaceEntry> _entries = const [];
@@ -61,7 +62,10 @@ class _FileTransferContentState extends State<FileTransferContent> {
   bool _canDownload = true;
   bool _loading = true;
   String? _error;
+  String? _notice;
   final List<_ActiveTransferItem> _jobs = <_ActiveTransferItem>[];
+
+  bool get _hasThisPc => _roots.length > 1;
 
   @override
   void initState() {
@@ -87,18 +91,58 @@ class _FileTransferContentState extends State<FileTransferContent> {
   }
 
   Future<void> _bootstrap() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+        _notice = null;
+      });
+    }
+    var hasThisPc = false;
     try {
-      final roots = await _workspace.listRoots();
-      if (mounted) {
-        setState(() => _roots = roots);
-      }
+      final meta = await _workspace.listRootsWithMeta();
+      if (!mounted) return;
+      hasThisPc = meta.roots.length > 1;
+      setState(() {
+        _roots = meta.roots;
+        _canUpload = meta.canUpload;
+        _canDownload = meta.canDownload;
+      });
     } catch (_) {
       // Older hosts may not support `roots`; fall back to default Download folder.
     }
+
+    if (hasThisPc && widget.initialSharedUris.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _showingComputer = true;
+          _currentPath = '';
+          _displayPath = '此电脑';
+          _entries = const [];
+          _nextOffset = null;
+          _loading = false;
+        });
+      }
+      return;
+    }
+
     await _loadFolder('', offset: 0, append: false);
     if (widget.initialSharedUris.isNotEmpty) {
       unawaited(_uploadSharedUris(widget.initialSharedUris));
     }
+  }
+
+  void _openThisPc() {
+    if (!_hasThisPc || !mounted) return;
+    setState(() {
+      _showingComputer = true;
+      _currentPath = '';
+      _displayPath = '此电脑';
+      _entries = const [];
+      _nextOffset = null;
+      _error = null;
+      _loading = false;
+    });
   }
 
   Future<void> _loadFolder(
@@ -108,6 +152,7 @@ class _FileTransferContentState extends State<FileTransferContent> {
   }) async {
     if (!mounted) return;
     setState(() {
+      _showingComputer = false;
       _loading = true;
       _error = null;
     });
@@ -115,6 +160,7 @@ class _FileTransferContentState extends State<FileTransferContent> {
       final folder = await _workspace.listRemote(path, offset: offset);
       if (!mounted) return;
       setState(() {
+        _showingComputer = false;
         _currentPath = path;
         _displayPath = folder.path;
         _entries = append ? [..._entries, ...folder.entries] : folder.entries;
@@ -127,9 +173,24 @@ class _FileTransferContentState extends State<FileTransferContent> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.toString();
+        _error = _friendlyError(e);
       });
     }
+  }
+
+  static String _friendlyError(Object e) {
+    final raw = e.toString().replaceFirst('Bad state: ', '').trim();
+    return switch (raw) {
+      'denied' => '对端未开启文件传输权限或当前目录禁止访问',
+      'target' => '无法写入目标位置（系统盘根目录等受保护目录请进入子文件夹再上传）',
+      'busy' => '对端传输队列繁忙，请稍后重试',
+      'timeout' => '连接超时，请检查网络或重试',
+      'unsupported' => '对端暂不支持此操作',
+      'Transfer cancelled' => '已取消传输',
+      'Upload failed' => '上传中断（可重试续传）',
+      'Download interrupted' => '下载中断（可重试续传）',
+      _ => raw,
+    };
   }
 
   String _joinRemote(String dir, String name) {
@@ -137,13 +198,29 @@ class _FileTransferContentState extends State<FileTransferContent> {
     return dir.endsWith('/') ? '$dir$name' : '$dir/$name';
   }
 
+  bool _isDriveRootPath(String p) {
+    final t = p.endsWith('/') ? p.substring(0, p.length - 1) : p;
+    return t.length == 2 && t[1] == ':';
+  }
+
   void _goUp() {
+    if (_showingComputer) return;
+    if (_currentPath.isEmpty || _isDriveRootPath(_currentPath)) {
+      if (_hasThisPc) {
+        _openThisPc();
+      }
+      return;
+    }
     final trimmed = _currentPath.endsWith('/')
         ? _currentPath.substring(0, _currentPath.length - 1)
         : _currentPath;
     final slash = trimmed.lastIndexOf('/');
     if (slash < 0) {
-      unawaited(_loadFolder(''));
+      if (_hasThisPc) {
+        _openThisPc();
+      } else {
+        unawaited(_loadFolder(''));
+      }
       return;
     }
     var parent = trimmed.substring(0, slash);
@@ -155,40 +232,105 @@ class _FileTransferContentState extends State<FileTransferContent> {
 
   Future<void> _pickAndUpload() async {
     if (!_canUpload) return;
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      withData: false,
-    );
+    FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        withData: false,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = '打开系统文件选择器失败：${_friendlyError(e)}');
+      }
+      return;
+    }
     if (result == null || result.files.isEmpty) return;
+
+    final targetDir = _showingComputer ? '' : _currentPath;
+    if (_showingComputer && mounted) {
+      setState(() {
+        _notice = '当前位于「此电脑」，文件将上传至电脑默认 Download 目录';
+      });
+    }
 
     final maxParallel = _workspace.effectiveMaxParallel;
     final queue = result.files.toList();
     final active = <Future<void>>[];
 
     for (final picked in queue) {
-      final path = picked.path;
-      if (path == null || path.isEmpty) continue;
-      final file = File(path);
-      if (!await file.exists()) continue;
-      final size = await file.length();
+      final rawPath = picked.path;
+      final identifier = picked.identifier;
+      File? resolvedLocalFile;
+      if (rawPath != null &&
+          rawPath.isNotEmpty &&
+          !rawPath.startsWith('content://')) {
+        final candidate = File(rawPath);
+        if (await candidate.exists()) {
+          resolvedLocalFile = candidate;
+        }
+      }
+      final File? localFile = resolvedLocalFile;
+      final contentUri = (rawPath != null && rawPath.startsWith('content://'))
+          ? rawPath
+          : (identifier != null && identifier.startsWith('content://'))
+              ? identifier
+              : null;
+      final memBytes = picked.bytes;
+
+      final initialSize = localFile != null
+          ? await localFile.length()
+          : (picked.size > 0 ? picked.size : (memBytes?.length ?? 0));
+
       final job = _ActiveTransferItem(
         name: picked.name,
         isUpload: true,
-        totalBytes: size,
+        totalBytes: initialSize,
       );
       if (mounted) setState(() => _jobs.insert(0, job));
 
       Future<void> runOne() async {
         try {
-          final dest = await _workspace.uploadLocalFile(
-            file: file,
-            remoteTargetPath: _joinRemote(_currentPath, picked.name),
-            onProgress: (sent, total) {
-              if (!mounted) return;
-              setState(() => job.transferredBytes = sent);
-            },
-            isCancelled: () => job.cancelled,
-          );
+          final String dest;
+          if (localFile != null) {
+            dest = await _workspace.uploadLocalFile(
+              file: localFile,
+              remoteTargetPath: FileWorkspaceClient.joinRemotePath(
+                targetDir,
+                picked.name,
+              ),
+              onProgress: (sent, total) {
+                if (!mounted) return;
+                setState(() => job.transferredBytes = sent);
+              },
+              isCancelled: () => job.cancelled,
+            );
+          } else if (contentUri != null) {
+            dest = await _workspace.uploadContentUri(
+              contentUri: contentUri,
+              remoteFolder: targetDir,
+              fileNameOverride: picked.name,
+              onProgress: (sent, total) {
+                if (!mounted) return;
+                setState(() => job.transferredBytes = sent);
+              },
+              isCancelled: () => job.cancelled,
+            );
+          } else if (memBytes != null) {
+            dest = await _workspace.uploadBytes(
+              bytes: memBytes,
+              remoteTargetPath: FileWorkspaceClient.joinRemotePath(
+                targetDir,
+                picked.name,
+              ),
+              onProgress: (sent, total) {
+                if (!mounted) return;
+                setState(() => job.transferredBytes = sent);
+              },
+              isCancelled: () => job.cancelled,
+            );
+          } else {
+            throw StateError('无法读取所选文件，请尝试从本地存储重新选择');
+          }
           if (!mounted) return;
           setState(() {
             job.done = true;
@@ -199,25 +341,28 @@ class _FileTransferContentState extends State<FileTransferContent> {
           if (!mounted) return;
           setState(() {
             job.failed = true;
-            job.error = e.toString();
+            job.error = _friendlyError(e);
           });
         }
       }
 
-      final f = runOne();
+      late final Future<void> f;
+      f = runOne().whenComplete(() => active.remove(f));
       active.add(f);
       if (active.length >= maxParallel) {
         await Future.any(active);
-        active.removeWhere((_) => true);
       }
     }
-    await Future.wait(active);
-    if (mounted) {
+    if (active.isNotEmpty) {
+      await Future.wait(active);
+    }
+    if (mounted && !_showingComputer) {
       await _loadFolder(_currentPath);
     }
   }
 
   Future<void> _uploadSharedUris(List<String> uris) async {
+    final targetDir = _showingComputer ? '' : _currentPath;
     for (final uri in uris) {
       final job = _ActiveTransferItem(
         name: uri.split('/').last,
@@ -228,7 +373,7 @@ class _FileTransferContentState extends State<FileTransferContent> {
       try {
         final dest = await _workspace.uploadContentUri(
           contentUri: uri,
-          remoteFolder: _currentPath,
+          remoteFolder: targetDir,
           onProgress: (sent, total) {
             if (!mounted) return;
             setState(() => job.transferredBytes = sent);
@@ -244,11 +389,11 @@ class _FileTransferContentState extends State<FileTransferContent> {
         if (!mounted) return;
         setState(() {
           job.failed = true;
-          job.error = e.toString();
+          job.error = _friendlyError(e);
         });
       }
     }
-    if (mounted) {
+    if (mounted && !_showingComputer) {
       await _loadFolder(_currentPath);
     }
   }
@@ -284,13 +429,13 @@ class _FileTransferContentState extends State<FileTransferContent> {
       if (!mounted) return;
       setState(() {
         job.failed = true;
-        job.error = e.toString();
+        job.error = _friendlyError(e);
       });
     }
   }
 
   Future<void> _promptNewFolder() async {
-    if (!_canUpload) return;
+    if (!_canUpload || _showingComputer) return;
     final ctrl = TextEditingController();
     final name = await showDialog<String>(
       context: context,
@@ -316,11 +461,13 @@ class _FileTransferContentState extends State<FileTransferContent> {
     ctrl.dispose();
     if (name == null || name.isEmpty) return;
     try {
-      await _workspace.createRemoteFolder(_joinRemote(_currentPath, name));
+      await _workspace.createRemoteFolder(
+        FileWorkspaceClient.joinRemotePath(_currentPath, name),
+      );
       await _loadFolder(_currentPath);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = _friendlyError(e));
     }
   }
 
@@ -330,18 +477,194 @@ class _FileTransferContentState extends State<FileTransferContent> {
     if (bytes < 1024 * 1024 * 1024) {
       return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
     }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+  }
+
+  static String _quickFolderTitle(RemoteWorkspaceRoot r) => switch (r.kind) {
+        'download' => '下载 (Download)',
+        'desktop' => '桌面',
+        'documents' => '文档',
+        _ => r.label,
+      };
+
+  static IconData _quickFolderIcon(RemoteWorkspaceRoot r) => switch (r.kind) {
+        'download' => Icons.download_rounded,
+        'desktop' => Icons.desktop_windows_rounded,
+        'documents' => Icons.description_outlined,
+        _ => Icons.folder_rounded,
+      };
+
+  Widget _buildThisPcView(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final quickFolders = _roots
+        .where((r) => r.kind != 'drive' && r.kind != 'removable')
+        .toList();
+    final drives = _roots
+        .where((r) => r.kind == 'drive' || r.kind == 'removable')
+        .toList();
+
+    return ListView(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      children: [
+        if (quickFolders.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+            child: Text(
+              '快捷位置',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final folder in quickFolders)
+                ActionChip(
+                  avatar: Icon(_quickFolderIcon(folder), size: 16),
+                  label: Text(
+                    _quickFolderTitle(folder),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  onPressed: () {
+                    final target = folder.id == 'download' ? '' : folder.path;
+                    unawaited(_loadFolder(target));
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+          child: Text(
+            '设备和驱动器 (${drives.length})',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+        for (final drive in drives) _buildDriveCard(context, drive),
+      ],
+    );
+  }
+
+  Widget _buildDriveCard(BuildContext context, RemoteWorkspaceRoot drive) {
+    final cs = Theme.of(context).colorScheme;
+    final total = drive.totalBytes;
+    final free = drive.freeBytes;
+    final used = (total - free).clamp(0, total);
+    final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
+    final highUsage = ratio >= 0.90;
+    final barColor = highUsage ? cs.error : const Color(0xFF0078D4);
+    final isRemovable = drive.kind == 'removable';
+    final driveTitle = drive.label.contains('(')
+        ? drive.label
+        : '本地磁盘 (${drive.label})';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.45)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => unawaited(_loadFolder(drive.path)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: barColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isRemovable ? Icons.usb_rounded : Icons.storage_rounded,
+                  color: barColor,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      driveTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    if (total > 0) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          minHeight: 5,
+                          color: barColor,
+                          backgroundColor: cs.outlineVariant.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_fmtSize(free)} 可用，共 ${_fmtSize(total)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ] else
+                      Text(
+                        drive.path,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isRelay = _workspace.isRelay;
+    final cs = Theme.of(context).colorScheme;
+    final canGoUp = !_showingComputer &&
+        !_loading &&
+        (_currentPath.isNotEmpty || _hasThisPc);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (isRelay)
           Container(
-            margin: const EdgeInsets.only(bottom: 8),
+            margin: const EdgeInsets.only(bottom: 6),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: Colors.amber.withValues(alpha: 0.16),
@@ -349,130 +672,165 @@ class _FileTransferContentState extends State<FileTransferContent> {
             ),
             child: const Text(
               '当前经云中继传输，已自动限制为单文件并发以保证稳定性',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 11),
             ),
           ),
-        if (_roots.length > 1)
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _roots.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (context, idx) {
-                final root = _roots[idx];
-                final target = root.id == 'download' ? '' : root.path;
-                final selected = _currentPath == target ||
-                    (target.isNotEmpty && _currentPath.startsWith(target));
-                return ChoiceChip(
-                  label: Text(root.label, style: const TextStyle(fontSize: 12)),
-                  selected: selected,
-                  onSelected: (_) => unawaited(_loadFolder(target)),
-                );
-              },
-            ),
-          ),
-        const SizedBox(height: 8),
         Row(
           children: [
+            if (_hasThisPc)
+              IconButton(
+                icon: Icon(
+                  Icons.computer_rounded,
+                  size: 18,
+                  color: _showingComputer ? cs.primary : null,
+                ),
+                tooltip: '此电脑',
+                onPressed: _showingComputer ? null : _openThisPc,
+                visualDensity: VisualDensity.compact,
+              ),
             IconButton(
               icon: const Icon(Icons.arrow_upward_rounded, size: 18),
               tooltip: '上一级',
-              onPressed: _currentPath.isNotEmpty && !_loading ? _goUp : null,
+              onPressed: canGoUp ? _goUp : null,
+              visualDensity: VisualDensity.compact,
             ),
             Expanded(
-              child: Text(
-                _displayPath.isEmpty ? 'Download' : _displayPath,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _showingComputer
+                      ? '此电脑'
+                      : (_displayPath.isEmpty ? 'Download' : _displayPath),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-              tooltip: '新建文件夹',
-              onPressed: _canUpload ? _promptNewFolder : null,
-            ),
+            if (!_showingComputer)
+              IconButton(
+                icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                tooltip: '新建文件夹',
+                onPressed: _canUpload ? _promptNewFolder : null,
+                visualDensity: VisualDensity.compact,
+              ),
             IconButton(
               icon: const Icon(Icons.refresh_rounded, size: 18),
               tooltip: '刷新',
-              onPressed: _loading ? null : () => _loadFolder(_currentPath),
+              onPressed: _loading
+                  ? null
+                  : () => _showingComputer
+                      ? _bootstrap()
+                      : _loadFolder(_currentPath),
+              visualDensity: VisualDensity.compact,
             ),
+            const SizedBox(width: 2),
             FilledButton.icon(
               onPressed: _canUpload ? _pickAndUpload : null,
               icon: const Icon(Icons.upload_file_rounded, size: 16),
               label: const Text('上传', style: TextStyle(fontSize: 12)),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: const Size(0, 32),
+              ),
             ),
           ],
         ),
-        if (_error != null)
+        if (_notice != null)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.only(top: 4),
             child: Text(
-              _error!,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-                fontSize: 12,
-              ),
+              _notice!,
+              style: TextStyle(fontSize: 11, color: cs.primary),
             ),
           ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _error!,
+              style: TextStyle(color: cs.error, fontSize: 12),
+            ),
+          ),
+        const SizedBox(height: 6),
         Expanded(
-          child: _loading && _entries.isEmpty
+          child: _loading && _entries.isEmpty && !_showingComputer
               ? const Center(child: CircularProgressIndicator())
-              : _entries.isEmpty
-                  ? const Center(child: Text('目录为空'))
-                  : ListView.builder(
-                      itemCount: _entries.length + (_nextOffset != null ? 1 : 0),
-                      itemBuilder: (context, idx) {
-                        if (idx >= _entries.length) {
-                          return TextButton(
-                            onPressed: _loading
-                                ? null
-                                : () => _loadFolder(
-                                      _currentPath,
-                                      offset: _nextOffset!,
-                                      append: true,
+              : _showingComputer
+                  ? _buildThisPcView(context)
+                  : _entries.isEmpty
+                      ? const Center(child: Text('目录为空'))
+                      : ListView.builder(
+                          itemCount:
+                              _entries.length + (_nextOffset != null ? 1 : 0),
+                          itemBuilder: (context, idx) {
+                            if (idx >= _entries.length) {
+                              return TextButton(
+                                onPressed: _loading
+                                    ? null
+                                    : () => _loadFolder(
+                                          _currentPath,
+                                          offset: _nextOffset!,
+                                          append: true,
+                                        ),
+                                child: const Text('加载更多'),
+                              );
+                            }
+                            final e = _entries[idx];
+                            return ListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              leading: Icon(
+                                e.directory
+                                    ? Icons.folder_rounded
+                                    : Icons.insert_drive_file_outlined,
+                                color: e.directory
+                                    ? const Color(0xFFE8A838)
+                                    : cs.onSurfaceVariant,
+                              ),
+                              title: Text(
+                                e.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                e.directory ? '文件夹' : _fmtSize(e.size),
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              trailing: e.directory
+                                  ? const Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 18,
+                                    )
+                                  : IconButton(
+                                      icon: const Icon(
+                                        Icons.download_rounded,
+                                        size: 18,
+                                      ),
+                                      tooltip: '下载到手机 /Download/Osmium',
+                                      onPressed: _canDownload
+                                          ? () => _downloadEntry(e)
+                                          : null,
                                     ),
-                            child: const Text('加载更多'),
-                          );
-                        }
-                        final e = _entries[idx];
-                        return ListTile(
-                          dense: true,
-                          leading: Icon(
-                            e.directory
-                                ? Icons.folder_rounded
-                                : Icons.insert_drive_file_outlined,
-                          ),
-                          title: Text(
-                            e.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            e.directory ? '文件夹' : _fmtSize(e.size),
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          trailing: e.directory
-                              ? const Icon(Icons.chevron_right_rounded, size: 18)
-                              : IconButton(
-                                  icon: const Icon(Icons.download_rounded, size: 18),
-                                  tooltip: '下载到 /Download/Osmium',
-                                  onPressed: _canDownload
-                                      ? () => _downloadEntry(e)
-                                      : null,
-                                ),
-                          onTap: e.directory
-                              ? () => _loadFolder(_joinRemote(_currentPath, e.name))
-                              : () => _downloadEntry(e),
-                        );
-                      },
-                    ),
+                              onTap: e.directory
+                                  ? () => _loadFolder(
+                                        _joinRemote(_currentPath, e.name),
+                                      )
+                                  : () => _downloadEntry(e),
+                            );
+                          },
+                        ),
         ),
         if (_jobs.isNotEmpty) ...[
-          const Divider(height: 12),
+          const Divider(height: 10),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 140),
+            constraints: const BoxConstraints(maxHeight: 150),
             child: ListView.builder(
               shrinkWrap: true,
               itemCount: _jobs.length,
@@ -493,6 +851,11 @@ class _FileTransferContentState extends State<FileTransferContent> {
                                 ? Icons.upload_rounded
                                 : Icons.download_rounded,
                             size: 14,
+                            color: j.failed
+                                ? cs.error
+                                : j.done
+                                    ? Colors.green
+                                    : cs.primary,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -507,21 +870,37 @@ class _FileTransferContentState extends State<FileTransferContent> {
                             j.done
                                 ? '已完成'
                                 : j.failed
-                                    ? '已中断（支持续传）'
+                                    ? '失败'
                                     : '${(pct * 100).round()}%',
-                            style: const TextStyle(fontSize: 11),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: j.failed ? cs.error : null,
+                            ),
                           ),
                           if (!j.done && !j.failed)
                             IconButton(
                               icon: const Icon(Icons.close_rounded, size: 14),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
-                              onPressed: () => setState(() => j.cancelled = true),
+                              onPressed: () =>
+                                  setState(() => j.cancelled = true),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      LinearProgressIndicator(value: pct, minHeight: 3),
+                      if (j.failed && j.error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            j.error!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 10, color: cs.error),
+                          ),
+                        )
+                      else ...[
+                        const SizedBox(height: 2),
+                        LinearProgressIndicator(value: pct, minHeight: 3),
+                      ],
                     ],
                   ),
                 );

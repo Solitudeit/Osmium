@@ -22,6 +22,7 @@ public sealed partial class FileTransferPage : Page
     private bool _connectingAux;
     private string? _auxConnectError;
     private IReadOnlyList<WorkspaceRoot> _remoteRoots = [];
+    private bool _showingRemoteComputer;
     private bool _suppressRootSelection;
     private FileWorkspace? _workspace;
     private FileWorkspaceQueue? _queue;
@@ -206,6 +207,7 @@ public sealed partial class FileTransferPage : Page
             _lastCompletedId = 0;
             _remote = null;
             _remoteRoots = [];
+            _showingRemoteComputer = false;
             RemoteRootCombo.Visibility = Visibility.Collapsed;
             _remoteRelative = "";
             _offset = 0;
@@ -236,7 +238,13 @@ public sealed partial class FileTransferPage : Page
             {
                 _remoteRoots = roots;
                 _suppressRootSelection = true;
-                RemoteRootCombo.ItemsSource = roots.Select(r => r.Label).ToArray();
+                var labels = new List<string>(roots.Count + 1);
+                if (roots.Count > 1) labels.Add("此电脑");
+                labels.AddRange(roots.Select(r =>
+                    r.Kind is "drive" or "removable" && !r.Label.Contains('(')
+                        ? $"本地磁盘 ({r.Label})"
+                        : r.Label));
+                RemoteRootCombo.ItemsSource = labels.ToArray();
                 RemoteRootCombo.SelectedIndex = 0;
                 RemoteRootCombo.Visibility = roots.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
                 _suppressRootSelection = false;
@@ -248,15 +256,45 @@ public sealed partial class FileTransferPage : Page
         }
 
         await ReadRemoteAsync("", 0);
+        if (_remoteRoots.Count > 1 && _remote != null && !lifetime.IsCancellationRequested)
+        {
+            ShowRemoteComputerView();
+        }
+    }
+
+    private void ShowRemoteComputerView()
+    {
+        _showingRemoteComputer = true;
+        _remoteRelative = "";
+        _offset = 0;
+        _suppressRootSelection = true;
+        if (RemoteRootCombo.Items.Count > 0) RemoteRootCombo.SelectedIndex = 0;
+        _suppressRootSelection = false;
+        PresentRemote();
+        RefreshControls();
     }
 
     private async void RemoteRootCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressRootSelection || RemoteRootCombo.SelectedIndex < 0 ||
-            RemoteRootCombo.SelectedIndex >= _remoteRoots.Count) return;
-        var root = _remoteRoots[RemoteRootCombo.SelectedIndex];
-        string targetPath = string.Equals(root.Id, "download", StringComparison.OrdinalIgnoreCase) ? "" : root.Path;
-        await ReadRemoteAsync(targetPath, 0);
+        if (_suppressRootSelection || RemoteRootCombo.SelectedIndex < 0) return;
+        if (_remoteRoots.Count > 1)
+        {
+            if (RemoteRootCombo.SelectedIndex == 0)
+            {
+                ShowRemoteComputerView();
+                return;
+            }
+            int rootIdx = RemoteRootCombo.SelectedIndex - 1;
+            if (rootIdx < 0 || rootIdx >= _remoteRoots.Count) return;
+            var root = _remoteRoots[rootIdx];
+            string targetPath = string.Equals(root.Id, "download", StringComparison.OrdinalIgnoreCase) ? "" : root.Path;
+            await ReadRemoteAsync(targetPath, 0);
+            return;
+        }
+        if (RemoteRootCombo.SelectedIndex >= _remoteRoots.Count) return;
+        var single = _remoteRoots[RemoteRootCombo.SelectedIndex];
+        string singleTarget = string.Equals(single.Id, "download", StringComparison.OrdinalIgnoreCase) ? "" : single.Path;
+        await ReadRemoteAsync(singleTarget, 0);
     }
 
     private bool CanUseWorkspace => _workspace != null &&
@@ -294,9 +332,10 @@ public sealed partial class FileTransferPage : Page
         DownloadSelected.IsEnabled = CanDownload && !_readingLocal && remoteSelected > 0;
         ChooseFiles.IsEnabled = CanUpload && !_readingFiles;
         LocalUp.IsEnabled = !_readingLocal && Path.GetDirectoryName(_localPath) != null;
-        RemoteUp.IsEnabled = CanUseWorkspace && !_loadingRemote && _remoteRelative.Length > 0;
+        RemoteUp.IsEnabled = CanUseWorkspace && !_loadingRemote &&
+            (!_showingRemoteComputer && (_remoteRelative.Length > 0 || _remoteRoots.Count > 1));
         RemoteRefresh.IsEnabled = CanUseWorkspace && !_loadingRemote;
-        RemoteFolder.IsEnabled = CanUpload;
+        RemoteFolder.IsEnabled = CanUpload && !_showingRemoteComputer;
         PreviousButton.IsEnabled = CanUseWorkspace && !_loadingRemote && _offset > 0;
         NextButton.IsEnabled = CanUseWorkspace && !_loadingRemote && _remote?.Next != null;
         RemotePaging.Visibility = _offset > 0 || _remote?.Next != null ? Visibility.Visible : Visibility.Collapsed;
@@ -370,6 +409,7 @@ public sealed partial class FileTransferPage : Page
         {
             var folder = await workspace.ListRemoteAsync(relative, offset, token);
             if (token.IsCancellationRequested || !ReferenceEquals(workspace, _workspace)) return;
+            _showingRemoteComputer = false;
             _remote = folder;
             _remoteRelative = relative;
             _offset = offset;
@@ -397,6 +437,17 @@ public sealed partial class FileTransferPage : Page
 
     private void PresentRemote()
     {
+        if (_showingRemoteComputer && _remoteRoots.Count > 1)
+        {
+            RemotePath.Text = "此电脑";
+            ToolTipService.SetToolTip(RemotePath, "此电脑");
+            RemoteFiles.ItemsSource = _remoteRoots
+                .Select(root => new FileTransferEntryRow(
+                    new WorkspaceEntry(root.Label, true, root.TotalBytes, 0),
+                    root))
+                .ToArray();
+            return;
+        }
         RemotePath.Text = _remote?.Path ?? "—";
         ToolTipService.SetToolTip(RemotePath, _remote?.Path);
         RemoteFiles.ItemsSource = _remote?.Entries.Select(entry => new FileTransferEntryRow(entry)).ToArray();
@@ -441,17 +492,39 @@ public sealed partial class FileTransferPage : Page
 
     private async void RemoteFiles_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
+        if (RemoteFiles.SelectedItem is FileTransferEntryRow { Root: { } root })
+        {
+            string targetPath = string.Equals(root.Id, "download", StringComparison.OrdinalIgnoreCase) ? "" : root.Path;
+            await ReadRemoteAsync(targetPath, 0);
+            return;
+        }
         if (RemoteFiles.SelectedItem is FileTransferEntryRow { Entry.Directory: true } row)
             await ReadRemoteAsync(WithinRemote(row.Name), 0);
     }
 
     private async void RemoteUp_Click(object sender, RoutedEventArgs e)
     {
+        if (_showingRemoteComputer) return;
         string trimmed = _remoteRelative.TrimEnd('/');
+        if (trimmed.Length == 0 || (trimmed.Length == 2 && char.IsAsciiLetter(trimmed[0]) && trimmed[1] == ':'))
+        {
+            if (_remoteRoots.Count > 1)
+            {
+                ShowRemoteComputerView();
+            }
+            return;
+        }
         int slash = trimmed.LastIndexOf('/');
         if (slash < 0)
         {
-            await ReadRemoteAsync("", 0);
+            if (_remoteRoots.Count > 1)
+            {
+                ShowRemoteComputerView();
+            }
+            else
+            {
+                await ReadRemoteAsync("", 0);
+            }
             return;
         }
 
@@ -464,8 +537,15 @@ public sealed partial class FileTransferPage : Page
         await ReadRemoteAsync(parent, 0);
     }
 
-    private async void RemoteRefresh_Click(object sender, RoutedEventArgs e) =>
+    private async void RemoteRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (_showingRemoteComputer)
+        {
+            await LoadRootsAndInitialFolderAsync();
+            return;
+        }
         await ReadRemoteAsync(_remoteRelative, _offset);
+    }
 
     private async void Previous_Click(object sender, RoutedEventArgs e) =>
         await ReadRemoteAsync(_remoteRelative, Math.Max(0, _offset - FileWorkspace.MaxListEntriesPerPage));
@@ -625,7 +705,9 @@ public sealed partial class FileTransferPage : Page
                     pending.Push((child, target));
                 continue;
             }
-            string suffix = relative.Length == 0 ? target : target[(relative.Length + 1)..];
+            string suffix = relative.Length == 0
+                ? target
+                : target[(relative.EndsWith('/') ? relative.Length : relative.Length + 1)..];
             string displayPath = absolute.TrimEnd('/', '\\') + separator + suffix.Replace('/', separator);
             result.Add((name, source, target, displayPath, new FileInfo(source).Length));
         }

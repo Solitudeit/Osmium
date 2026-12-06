@@ -607,7 +607,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendClipboard => 'Send clipboard';
 
   @override
-  String get sendFile => 'Send file';
+  String get sendFile => 'File transfer';
 
   @override
   String get portMapping => 'Port mapping';

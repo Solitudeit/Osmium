@@ -269,14 +269,29 @@ class FileWorkspaceClient {
     return '${f.parent.path}${Platform.pathSeparator}$partPrefix$fp$partSuffix';
   }
 
-  Future<List<RemoteWorkspaceRoot>> listRoots() async {
+  Future<
+      ({
+        List<RemoteWorkspaceRoot> roots,
+        bool canUpload,
+        bool canDownload,
+        bool fullDiskBrowse,
+      })> listRootsWithMeta() async {
     final reply = await _request(<String, dynamic>{'op': 'roots'});
     final raw = (reply['roots'] as List<dynamic>? ?? const []);
-    return raw
+    final roots = raw
         .whereType<Map<String, dynamic>>()
         .map(RemoteWorkspaceRoot.fromJson)
         .toList();
+    return (
+      roots: roots,
+      canUpload: reply['canUpload'] != false,
+      canDownload: reply['canDownload'] != false,
+      fullDiskBrowse: reply['fullDiskBrowse'] == true,
+    );
   }
+
+  Future<List<RemoteWorkspaceRoot>> listRoots() async =>
+      (await listRootsWithMeta()).roots;
 
   Future<RemoteWorkspaceFolder> listRemote(String path, {int offset = 0}) async {
     final reply = await _request(<String, dynamic>{
@@ -300,6 +315,26 @@ class FileWorkspaceClient {
 
   Future<void> createRemoteFolder(String path) async {
     await _request(<String, dynamic>{'op': 'mkdir', 'path': path});
+  }
+
+  static String sanitizeRemoteFileName(String rawName) {
+    var name = rawName.replaceAll(RegExp(r'[\x00-\x1F<>:"/\\|?*]'), '_').trim();
+    while (name.endsWith('.') || name.endsWith(' ')) {
+      name = name.substring(0, name.length - 1);
+    }
+    if (name.isEmpty || name == '.' || name == '..') {
+      return 'file.bin';
+    }
+    if (name.toLowerCase().startsWith(partPrefix)) {
+      name = '_$name';
+    }
+    return name;
+  }
+
+  static String joinRemotePath(String folder, String name) {
+    final safeName = sanitizeRemoteFileName(name);
+    if (folder.isEmpty) return safeName;
+    return folder.endsWith('/') ? '$folder$safeName' : '$folder/$safeName';
   }
 
   Future<String> uploadLocalFile({
@@ -330,9 +365,33 @@ class FileWorkspaceClient {
     }
   }
 
+  Future<String> uploadBytes({
+    required Uint8List bytes,
+    required String remoteTargetPath,
+    int? mtimeMs,
+    String conflict = 'rename',
+    void Function(int sentBytes, int totalBytes)? onProgress,
+    bool Function()? isCancelled,
+  }) {
+    return _uploadWithReader(
+      remoteTargetPath: remoteTargetPath,
+      size: bytes.length,
+      mtimeMs: mtimeMs ?? DateTime.now().millisecondsSinceEpoch,
+      conflict: conflict,
+      readChunk: (offset, length) async {
+        final end = (offset + length).clamp(0, bytes.length);
+        if (offset >= end) return Uint8List(0);
+        return Uint8List.sublistView(bytes, offset, end);
+      },
+      onProgress: onProgress,
+      isCancelled: isCancelled,
+    );
+  }
+
   Future<String> uploadContentUri({
     required String contentUri,
     required String remoteFolder,
+    String? fileNameOverride,
     String conflict = 'rename',
     void Function(int sentBytes, int totalBytes)? onProgress,
     bool Function()? isCancelled,
@@ -341,11 +400,10 @@ class FileWorkspaceClient {
     if (opened == null) {
       throw StateError('Unable to open content URI');
     }
-    final remoteTarget = remoteFolder.isEmpty
-        ? opened.name
-        : (remoteFolder.endsWith('/')
-            ? '$remoteFolder${opened.name}'
-            : '$remoteFolder/${opened.name}');
+    final chosenName = (fileNameOverride != null && fileNameOverride.trim().isNotEmpty)
+        ? fileNameOverride.trim()
+        : opened.name;
+    final remoteTarget = joinRemotePath(remoteFolder, chosenName);
     try {
       return await _uploadWithReader(
         remoteTargetPath: remoteTarget,
@@ -392,22 +450,41 @@ class FileWorkspaceClient {
       onProgress?.call(resumedOffset, size);
     }
 
-    // Read in 64 KB buffered blocks from the underlying reader to avoid per-1KB JNI overhead.
+    // Read in 64 KB buffered blocks serialized via an async queue so Dart's
+    // RandomAccessFile / JNI content handle never receives overlapping reads.
     var cacheStart = -1;
     Uint8List cacheBuf = Uint8List(0);
-    Future<Uint8List> bufferedRead(int wireOffset, int length) async {
-      final absOffset = resumedOffset + wireOffset;
-      if (cacheStart >= 0 &&
-          absOffset >= cacheStart &&
-          absOffset + length <= cacheStart + cacheBuf.length) {
-        final rel = absOffset - cacheStart;
-        return Uint8List.sublistView(cacheBuf, rel, rel + length);
-      }
-      final fetchLen = (size - absOffset).clamp(0, 65536);
-      cacheBuf = await readChunk(absOffset, fetchLen);
-      cacheStart = absOffset;
-      final take = length.clamp(0, cacheBuf.length);
-      return Uint8List.sublistView(cacheBuf, 0, take);
+    Future<void> readLock = Future<void>.value();
+    Future<Uint8List> bufferedRead(int wireOffset, int length) {
+      final completer = Completer<Uint8List>();
+      readLock = readLock.then((_) async {
+        try {
+          final absOffset = resumedOffset + wireOffset;
+          if (cacheStart >= 0 &&
+              absOffset >= cacheStart &&
+              absOffset + length <= cacheStart + cacheBuf.length) {
+            final rel = absOffset - cacheStart;
+            completer.complete(
+              Uint8List.fromList(Uint8List.sublistView(cacheBuf, rel, rel + length)),
+            );
+            return;
+          }
+          final fetchLen = (size - absOffset).clamp(0, 65536);
+          if (fetchLen <= 0) {
+            completer.complete(Uint8List(0));
+            return;
+          }
+          cacheBuf = await readChunk(absOffset, fetchLen);
+          cacheStart = absOffset;
+          final take = length.clamp(0, cacheBuf.length);
+          completer.complete(
+            Uint8List.fromList(Uint8List.sublistView(cacheBuf, 0, take)),
+          );
+        } catch (e, st) {
+          completer.completeError(e, st);
+        }
+      });
+      return completer.future;
     }
 
     final ok = await channel.sendWorkspaceFileStream(

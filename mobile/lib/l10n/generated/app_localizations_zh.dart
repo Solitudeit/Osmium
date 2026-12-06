@@ -598,7 +598,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendClipboard => '发送剪贴板';
 
   @override
-  String get sendFile => '发送文件';
+  String get sendFile => '文件传输';
 
   @override
   String get portMapping => '端口映射';

@@ -187,7 +187,7 @@
   "microphone": "Microphone",
   "virtualAudioDevice": "Virtual audio device",
   "sendClipboard": "Send clipboard",
-  "sendFile": "Send file",
+  "sendFile": "File transfer",
   "portMapping": "Port mapping",
   "privacyScreen": "Privacy screen",
   "taskManager": "Task Manager",

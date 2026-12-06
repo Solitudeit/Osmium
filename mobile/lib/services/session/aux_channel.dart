@@ -104,7 +104,7 @@ class _OutgoingTransfer {
   int lastActivityMs;
   final Map<int, int> inFlightLastSentMs = {};
   final Map<int, Uint8List> windowCache = {};
-  final Set<int> loadingSeqs = {};
+  bool prefetchRunning = false;
   final Set<int> acked = {};
 
   void complete(bool ok) {
@@ -174,7 +174,7 @@ class AuxTransferChannel {
   static const int _kindTransferCancel = 14;
 
   static const int chunkSize = 1160;
-  static const int _windowSize = 48;
+  static const int _windowSize = 128;
   static const int maxPortPacketBytes = 16 * 1024 + 5;
 
   /// Matches C# `AuxTransferChannel.GetChunkCount`: 0 bytes => 0 chunks.
@@ -192,6 +192,9 @@ class AuxTransferChannel {
   Timer? _pumpTimer;
   int _nextId = 1;
   int _configSeq = 0;
+  int _ackedConfigSeq = 0;
+  Uint8List? _pendingConfigPacket;
+  int _lastConfigSendMs = 0;
   bool _disposed = false;
 
   final Map<int, _OutgoingTransfer> _outgoing = {};
@@ -298,7 +301,10 @@ class AuxTransferChannel {
     bd.setUint8(7, 2); // Bidirectional
     bd.setUint16(8, maxFileMb.clamp(1, 8192), Endian.little);
     bd.setUint16(10, maxClipMb.clamp(1, 64), Endian.little);
-    _sendRaw(bd.buffer.asUint8List());
+    final packet = bd.buffer.asUint8List();
+    _pendingConfigPacket = packet;
+    _lastConfigSendMs = DateTime.now().millisecondsSinceEpoch;
+    _sendRaw(packet);
   }
 
   void sendClipboardText(String text) {
@@ -415,6 +421,15 @@ class AuxTransferChannel {
         }
         break;
       case _kindFeatureConfigAck:
+        if (data.length >= 6) {
+          final seq = ByteData.sublistView(data).getUint32(1, Endian.little);
+          if (seq > _ackedConfigSeq) {
+            _ackedConfigSeq = seq;
+          }
+          if (_ackedConfigSeq >= _configSeq) {
+            _pendingConfigPacket = null;
+          }
+        }
         break;
       case _kindTransferStart:
         _handleTransferStart(data);
@@ -515,7 +530,7 @@ class AuxTransferChannel {
 
     // 0-byte / already-resumed transfer parity with C# AuxTransferChannel.cs:1040.
     if (totalChunks == 0) {
-      _sendTransferAck(id, 0, 0, complete: true);
+      _sendTransferAck(id, 0, 0, 0, complete: true);
       _incoming.remove(id);
       unawaited(_finalizeIncoming(inc));
     }
@@ -594,11 +609,12 @@ class AuxTransferChannel {
     inc.chunksSinceAck++;
 
     if (inc.baseSeq >= inc.totalChunks) {
-      _sendTransferAck(id, inc.totalChunks, 0, complete: true);
+      _sendTransferAck(id, inc.totalChunks, 0, 0, complete: true);
       _incoming.remove(id);
       unawaited(_finalizeIncoming(inc));
     } else if (inc.chunksSinceAck >= 6 || now - inc.lastAckSentMs >= 25) {
-      _sendTransferAck(id, inc.baseSeq, _buildSackMask(inc), complete: false);
+      final sack = _buildSackMask(inc);
+      _sendTransferAck(id, inc.baseSeq, sack.low, sack.high, complete: false);
       inc.ackDirty = false;
       inc.chunksSinceAck = 0;
       inc.lastAckSentMs = now;
@@ -628,9 +644,10 @@ class AuxTransferChannel {
       tr.baseSeq = baseSeq;
     }
 
+    // SACK mask covers BaseSeq+1 .. BaseSeq+64 (matches C# BuildSackMaskLocked).
     for (var bit = 0; bit < 32; bit++) {
-      if ((sackLow & (1 << bit)) != 0) tr.acked.add(baseSeq + bit);
-      if ((sackHigh & (1 << bit)) != 0) tr.acked.add(baseSeq + 32 + bit);
+      if ((sackLow & (1 << bit)) != 0) tr.acked.add(baseSeq + 1 + bit);
+      if ((sackHigh & (1 << bit)) != 0) tr.acked.add(baseSeq + 33 + bit);
     }
 
     if (complete || tr.baseSeq >= tr.totalChunks) {
@@ -745,6 +762,13 @@ class AuxTransferChannel {
     if (_disposed) return;
     final now = DateTime.now().millisecondsSinceEpoch;
 
+    if (_pendingConfigPacket != null &&
+        _ackedConfigSeq < _configSeq &&
+        now - _lastConfigSendMs >= 400) {
+      _lastConfigSendMs = now;
+      _sendRaw(_pendingConfigPacket!);
+    }
+
     final expiredOut = <int>[];
     for (final tr in _outgoing.values) {
       if (tr.keepSending != null && !tr.keepSending!()) {
@@ -802,10 +826,12 @@ class AuxTransferChannel {
         continue;
       }
       if (inc.ackDirty && now - inc.lastAckSentMs >= 30) {
+        final sack = _buildSackMask(inc);
         _sendTransferAck(
           inc.id,
           inc.baseSeq,
-          _buildSackMask(inc),
+          sack.low,
+          sack.high,
           complete: false,
         );
         inc.ackDirty = false;
@@ -878,47 +904,66 @@ class AuxTransferChannel {
     return true;
   }
 
-  void _prefetchStreamChunk(_OutgoingTransfer tr, int seq) {
+  void _prefetchStreamChunk(_OutgoingTransfer tr, int startSeq) {
     final reader = tr.streamReader;
-    if (reader == null || tr.loadingSeqs.contains(seq)) return;
-    tr.loadingSeqs.add(seq);
-    final start = seq * chunkSize;
-    final len = (tr.totalBytes - start).clamp(0, chunkSize);
-    reader(start, len).then((bytes) {
-      tr.loadingSeqs.remove(seq);
-      if (!_disposed && _outgoing.containsKey(tr.id)) {
-        tr.windowCache[seq] = bytes;
+    if (reader == null || tr.prefetchRunning) return;
+    tr.prefetchRunning = true;
+    unawaited(() async {
+      try {
+        final winEnd = (tr.baseSeq + _windowSize).clamp(0, tr.totalChunks);
+        final batchEnd = (startSeq + 32).clamp(0, winEnd);
+        var loadedAny = false;
+        for (var seq = startSeq; seq < batchEnd; seq++) {
+          if (_disposed || !_outgoing.containsKey(tr.id)) return;
+          if (tr.acked.contains(seq) || tr.windowCache.containsKey(seq)) {
+            continue;
+          }
+          final start = seq * chunkSize;
+          final len = (tr.totalBytes - start).clamp(0, chunkSize);
+          final bytes = await reader(start, len);
+          if (_disposed || !_outgoing.containsKey(tr.id)) return;
+          tr.windowCache[seq] = bytes;
+          loadedAny = true;
+        }
+        if (loadedAny && !_disposed && _outgoing.containsKey(tr.id)) {
+          scheduleMicrotask(_pump);
+        }
+      } catch (_) {
+        final removed = _outgoing.remove(tr.id);
+        removed?.complete(false);
+      } finally {
+        tr.prefetchRunning = false;
       }
-    }).catchError((_) {
-      tr.loadingSeqs.remove(seq);
-      final removed = _outgoing.remove(tr.id);
-      removed?.complete(false);
-    });
+    }());
   }
 
-  int _buildSackMask(_IncomingTransfer inc) {
-    var mask = 0;
+  ({int low, int high}) _buildSackMask(_IncomingTransfer inc) {
+    var low = 0;
+    var high = 0;
     for (final seq in inc.outOfOrder.keys) {
-      final bit = seq - inc.baseSeq;
-      if (bit >= 0 && bit < 53) {
-        mask |= (1 << bit);
+      final bit = seq - inc.baseSeq - 1;
+      if (bit >= 0 && bit < 32) {
+        low |= (1 << bit);
+      } else if (bit >= 32 && bit < 64) {
+        high |= (1 << (bit - 32));
       }
     }
-    return mask;
+    return (low: low, high: high);
   }
 
   void _sendTransferAck(
     int id,
     int baseSeq,
-    int sackMask, {
+    int sackLow,
+    int sackHigh, {
     required bool complete,
   }) {
     final bd = ByteData(18)
       ..setUint8(0, _kindTransferAck)
       ..setUint32(1, id, Endian.little)
       ..setUint32(5, baseSeq & 0xFFFFFFFF, Endian.little)
-      ..setUint32(9, sackMask & 0xFFFFFFFF, Endian.little)
-      ..setUint32(13, (sackMask >> 32) & 0xFFFFFFFF, Endian.little)
+      ..setUint32(9, sackLow & 0xFFFFFFFF, Endian.little)
+      ..setUint32(13, sackHigh & 0xFFFFFFFF, Endian.little)
       ..setUint8(17, complete ? 1 : 0);
     _sendRaw(bd.buffer.asUint8List());
   }

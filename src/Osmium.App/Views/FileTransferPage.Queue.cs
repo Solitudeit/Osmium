@@ -126,12 +126,33 @@ public sealed partial class FileTransferPage
     };
 }
 
-public sealed record FileTransferEntryRow(WorkspaceEntry Entry)
+public sealed record FileTransferEntryRow(WorkspaceEntry Entry, WorkspaceRoot? Root = null)
 {
-    public string Glyph => Entry.Directory ? "\uE8B7" : "\uE8A5";
-    public string Name => Entry.Name;
-    public string Size => Entry.Directory ? "—" : FileTransferPage.DisplaySize(Entry.Size);
-    public string Modified => DateTimeOffset.FromUnixTimeMilliseconds(Entry.Modified).ToLocalTime().ToString("g");
+    public string Glyph => Root != null
+        ? Root.Kind switch
+        {
+            "drive" => "\uEDA2",
+            "removable" => "\uE88E",
+            "download" => "\uE896",
+            _ => "\uE8B7"
+        }
+        : (Entry.Directory ? "\uE8B7" : "\uE8A5");
+
+    public string Name => Root != null
+        ? (Root.Kind is "drive" or "removable" && !Root.Label.Contains('(')
+            ? $"本地磁盘 ({Root.Label})"
+            : Root.Label)
+        : Entry.Name;
+
+    public string Size => Root != null
+        ? (Root.TotalBytes > 0
+            ? $"{FileTransferPage.DisplaySize(Root.FreeBytes)} 可用 / {FileTransferPage.DisplaySize(Root.TotalBytes)}"
+            : "")
+        : (Entry.Directory ? "—" : FileTransferPage.DisplaySize(Entry.Size));
+
+    public string Modified => Root != null
+        ? Root.Path
+        : DateTimeOffset.FromUnixTimeMilliseconds(Entry.Modified).ToLocalTime().ToString("g");
 }
 
 public sealed class FileTransferJobRow : INotifyPropertyChanged
