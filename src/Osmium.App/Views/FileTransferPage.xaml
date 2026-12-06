@@ -160,6 +160,12 @@
                             <TextBlock x:Name="RemoteTitle" FontWeight="SemiBold" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                                <ComboBox x:Name="RemoteRootCombo"
+                                          MinWidth="120"
+                                          MaxWidth="180"
+                                          VerticalAlignment="Center"
+                                          Visibility="Collapsed"
+                                          SelectionChanged="RemoteRootCombo_SelectionChanged" />
                                 <Button x:Name="RemoteUp" Style="{StaticResource FileToolbarButton}" Click="RemoteUp_Click">
                                     <SymbolIcon Symbol="Up" />
                                 </Button>

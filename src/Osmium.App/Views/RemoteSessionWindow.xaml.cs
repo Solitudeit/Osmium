@@ -819,6 +819,16 @@ public sealed partial class RemoteSessionWindow : Window
             });
         };
         NativeMethods.Osmium_ClientSetCursorShapeCallback(handle, _cursorShapeDel);
+        if (_udpTunnelDel != null)
+        {
+            try
+            {
+                NativeMethods.Osmium_ClientSetUdpTunnelCallback(handle, _udpTunnelDel);
+            }
+            catch (EntryPointNotFoundException)
+            {
+            }
+        }
         _launchArgs.OnClientHandleReady?.Invoke(handle);
         if (_fpsPreference == OsmiumSettings.LocalDisplayFps)
             UpdateEffectiveFps();

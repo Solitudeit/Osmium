@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -33,6 +34,7 @@ class ControlPanelSheet extends StatefulWidget {
     required this.onOpenKeyboard,
     required this.onClose,
     required this.onDisconnect,
+    this.onOpenFileTransfer,
     this.onOpenPortMapping,
     this.railInset = 0,
     this.visible = true,
@@ -52,6 +54,9 @@ class ControlPanelSheet extends StatefulWidget {
   final ValueChanged<KeyboardOverlayMode> onOpenKeyboard;
   final VoidCallback onClose;
   final VoidCallback onDisconnect;
+
+  /// Switches to the file transfer page inside the right-hand sidebar.
+  final VoidCallback? onOpenFileTransfer;
 
   /// Switches to the port mapping page, which is another second-level page of
   /// this panel rather than a modal sheet.
@@ -172,6 +177,15 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
     if (path == null || path.isEmpty) return;
     await widget.controller.sendFile(File(path));
     if (mounted) widget.onClose();
+  }
+
+  void _openFileTransfer() {
+    widget.onClose();
+    if (widget.onOpenFileTransfer != null) {
+      widget.onOpenFileTransfer!();
+    } else {
+      unawaited(_pickAndSendFile());
+    }
   }
 
   void _openPortMapping() {
@@ -779,9 +793,9 @@ class _ControlPanelSheetState extends State<ControlPanelSheet>
               const SizedBox(width: 8),
               Expanded(
                 child: SessionGroupButton(
-                  icon: Icons.upload_file_rounded,
+                  icon: Icons.folder_copy_rounded,
                   label: context.l10n.sendFile,
-                  onTap: _pickAndSendFile,
+                  onTap: _openFileTransfer,
                 ),
               ),
             ],

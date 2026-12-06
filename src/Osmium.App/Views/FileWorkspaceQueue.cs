@@ -102,7 +102,8 @@ internal sealed class FileWorkspaceQueue(FileWorkspace workspace, int initialPar
     private void StartAvailableLocked()
     {
         if (_closed) return;
-        while (_running < _parallelism && _pending.TryDequeue(out var job))
+        int limit = Math.Min(_parallelism, workspace.EffectiveMaxParallelFiles);
+        while (_running < limit && _pending.TryDequeue(out var job))
         {
             if (job.State != FileJobState.Queued) continue;
             job.State = FileJobState.Transferring;

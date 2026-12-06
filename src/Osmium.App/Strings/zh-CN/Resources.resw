@@ -1368,4 +1368,7 @@
   <data name="Set_OpenFolder" xml:space="preserve"><value>打开目录</value></data>
   <data name="Set_ChangeFolder" xml:space="preserve"><value>更改...</value></data>
   <data name="Set_ResetDefault" xml:space="preserve"><value>恢复默认</value></data>
+  <data name="FileTransfer_ConnectingAuxFmt" xml:space="preserve"><value>正在建立到 {0} 的后台文件通道...</value></data>
+  <data name="FileTransfer_ConnectedRelayFmt" xml:space="preserve"><value>已通过云中继连接到 {0}（自动限制单文件并发以保证稳定）</value></data>
+  <data name="FileTransfer_PeerUpgradeRequired" xml:space="preserve"><value>对端设备版本过低，请将对端 Osmium 升级到最新版本以支持无画面文件传输与 UDP 转发。</value></data>
 </root>

@@ -225,7 +225,7 @@ public sealed class AuxTransferChannel : IDisposable
 
     public void HandleIncomingUdpTunnelPacket(byte[] packet)
     {
-        if (Volatile.Read(ref _disposed) != 0 || packet == null || packet.Length == 0) return;
+        if (_disposed || packet == null || packet.Length == 0) return;
         try
         {
             UdpTunnelReceived?.Invoke(packet);

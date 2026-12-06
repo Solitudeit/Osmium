@@ -32,6 +32,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
 
   /// Port mapping, a second-level page of the "操作" panel.
   bool _portMappingOpen = false;
+  bool _fileTransferOpen = false;
   KeyboardOverlayMode _keyboardMode = KeyboardOverlayMode.none;
 
   // Virtual touch buttons (#11)
@@ -217,6 +218,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
         _panelOpen = false;
         _keyboardMode = KeyboardOverlayMode.none;
         _portMappingOpen = false;
+        _fileTransferOpen = false;
       }
     });
   }
@@ -254,6 +256,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       _panelOpen = true;
       _touchEditorOpen = false;
       _portMappingOpen = false;
+      _fileTransferOpen = false;
       _focusButtonId = null;
     });
   }
@@ -270,6 +273,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       _touchEditorOpen = false;
       _focusButtonId = null;
       _keyboardMode = KeyboardOverlayMode.none;
+      _fileTransferOpen = false;
       _portMappingOpen = true;
     });
   }
@@ -278,12 +282,29 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
     if (_portMappingOpen) setState(() => _portMappingOpen = false);
   }
 
+  void _openFileTransfer() {
+    if (!mounted) return;
+    setState(() {
+      _panelOpen = false;
+      _touchEditorOpen = false;
+      _focusButtonId = null;
+      _keyboardMode = KeyboardOverlayMode.none;
+      _portMappingOpen = false;
+      _fileTransferOpen = true;
+    });
+  }
+
+  void _closeFileTransfer() {
+    if (_fileTransferOpen) setState(() => _fileTransferOpen = false);
+  }
+
   void _setKeyboardMode(KeyboardOverlayMode mode) {
     setState(() {
       if (mode != KeyboardOverlayMode.none) {
         _panelOpen = false;
         _touchEditorOpen = false;
         _portMappingOpen = false;
+        _fileTransferOpen = false;
         _focusButtonId = null;
       }
       _keyboardMode = mode;
@@ -304,6 +325,10 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
         }
         if (_portMappingOpen) {
           _closePortMapping();
+          return;
+        }
+        if (_fileTransferOpen) {
+          _closeFileTransfer();
           return;
         }
         if (_panelOpen) {
@@ -329,6 +354,9 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
               portMappingOpen: _portMappingOpen,
               onOpenPortMapping: _openPortMapping,
               onClosePortMapping: _closePortMapping,
+              fileTransferOpen: _fileTransferOpen,
+              onOpenFileTransfer: _openFileTransfer,
+              onCloseFileTransfer: _closeFileTransfer,
               keyboardMode: _keyboardMode,
               onOpenPanel: _openPanel,
               onClosePanel: _closePanel,

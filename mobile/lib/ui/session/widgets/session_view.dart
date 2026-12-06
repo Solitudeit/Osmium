@@ -20,6 +20,7 @@ import 'package:osmium_mobile/ui/session/widgets/connect_transition_overlay.dart
 import 'package:osmium_mobile/ui/session/widgets/control_panel_sheet.dart';
 import 'package:osmium_mobile/ui/session/widgets/osd_capsule.dart';
 import 'package:osmium_mobile/ui/session/widgets/port_mapping_panel.dart';
+import 'package:osmium_mobile/ui/shared/file_transfer_panel.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_rail.dart';
 import 'package:osmium_mobile/ui/session/widgets/session_signals.dart';
 import 'package:osmium_mobile/ui/session/widgets/touch_control_layer.dart';
@@ -63,6 +64,9 @@ class SessionView extends StatefulWidget {
     this.portMappingOpen = false,
     this.onOpenPortMapping,
     this.onClosePortMapping,
+    this.fileTransferOpen = false,
+    this.onOpenFileTransfer,
+    this.onCloseFileTransfer,
   });
 
   final RemoteSessionController controller;
@@ -103,6 +107,11 @@ class SessionView extends StatefulWidget {
   final bool portMappingOpen;
   final VoidCallback? onOpenPortMapping;
   final VoidCallback? onClosePortMapping;
+
+  /// File transfer, a second-level page of the control panel.
+  final bool fileTransferOpen;
+  final VoidCallback? onOpenFileTransfer;
+  final VoidCallback? onCloseFileTransfer;
 
   @override
   State<SessionView> createState() => _SessionViewState();
@@ -145,6 +154,7 @@ class _SessionViewState extends State<SessionView>
     if (!mounted ||
         widget.panelOpen ||
         widget.portMappingOpen ||
+        widget.fileTransferOpen ||
         widget.keyboardMode == KeyboardOverlayMode.systemIme ||
         widget.signals.phase.value != SessionPhase.streaming) {
       return false;
@@ -412,7 +422,21 @@ class _SessionViewState extends State<SessionView>
               onOpenKeyboard: _setKeyboardMode,
               onClose: widget.onClosePanel,
               onDisconnect: widget.onDisconnect,
+              onOpenFileTransfer: widget.onOpenFileTransfer,
               onOpenPortMapping: widget.onOpenPortMapping,
+            ),
+          ),
+
+          // Second-level page over the control panel: File Transfer
+          RepaintBoundary(
+            child: SessionFileTransferPanel(
+              controller: widget.controller,
+              visible: widget.fileTransferOpen,
+              onClose: () => widget.onCloseFileTransfer?.call(),
+              onBack: () {
+                widget.onCloseFileTransfer?.call();
+                widget.onOpenPanel();
+              },
             ),
           ),
 
@@ -438,7 +462,9 @@ class _SessionViewState extends State<SessionView>
               SessionRailAction(
                 icon: Icons.tune_rounded,
                 label: context.l10n.controls,
-                active: widget.panelOpen || widget.portMappingOpen,
+                active: widget.panelOpen ||
+                    widget.portMappingOpen ||
+                    widget.fileTransferOpen,
                 onTap: widget.panelOpen
                     ? widget.onClosePanel
                     : widget.onOpenPanel,

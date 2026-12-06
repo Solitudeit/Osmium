@@ -15,11 +15,13 @@ public sealed partial class RemoteSessionWindow : Window
     private const uint WmClipboardUpdate = 0x031D;
 
     private OsmiumAuxDataDelegate? _auxDataDel;
+    private OsmiumUdpTunnelDataDelegate? _udpTunnelDel;
     private AuxTransferChannel? _auxChannel;
     private PortMappingClient? _portMapping;
     private ShellAssistanceWindow? _shellAssistance;
     private FileWorkspace? _fileWorkspace;
     private FileWorkspaceQueue? _workspaceQueue;
+    private ClientAuxSessionHandle? _registeredVideoAuxHandle;
     private int _uploadRoute;
     internal string MappingDeviceId => _launchArgs.TargetDeviceId;
     internal string MappingDeviceName => string.IsNullOrEmpty(_launchArgs.TargetDeviceName)
@@ -101,6 +103,13 @@ public sealed partial class RemoteSessionWindow : Window
             },
             log: App.Engine.Logging,
             reliableUnderlyingTransport: _launchArgs.TransportRoute == 4 || _launchArgs.KcpEnabled);
+        channel.SendUdpTunnel = (data, len) =>
+        {
+            IntPtr h = Volatile.Read(ref _clientHandle);
+            if (h == IntPtr.Zero || _isClosed || _remoteSessionEnded) return false;
+            return NativeMethods.Osmium_ClientSendUdpTunnelData(h, data, len) != 0;
+        };
+        channel.GetTransportRoute = () => Volatile.Read(ref _uploadRoute);
 
         channel.ValidateIncomingTransfer = (type, totalBytes) =>
         {
@@ -212,6 +221,15 @@ public sealed partial class RemoteSessionWindow : Window
             Marshal.Copy(dataPtr, copy, 0, length);
             ch.HandleIncomingPacket(copy);
         };
+        _udpTunnelDel = (dataPtr, length) =>
+        {
+            if (dataPtr == IntPtr.Zero || length <= 0 || _isClosed || _remoteSessionEnded) return;
+            var ch = Volatile.Read(ref _auxChannel);
+            if (ch == null) return;
+            byte[] copy = new byte[length];
+            Marshal.Copy(dataPtr, copy, 0, length);
+            ch.HandleIncomingUdpTunnelPacket(copy);
+        };
 
         if (_launchArgs.Encrypted)
         {
@@ -220,9 +238,21 @@ public sealed partial class RemoteSessionWindow : Window
                 () => _fileTransferEnabled && _hostAllowsFileTransfer &&
                     App.Engine.SettingsService.Settings.FileTransferDirection != FileTransferDirection.ControllerToHostOnly,
                 () => _fileTransferEnabled && _hostAllowsFileTransfer &&
-                    App.Engine.SettingsService.Settings.FileTransferDirection != FileTransferDirection.HostToControllerOnly);
+                    App.Engine.SettingsService.Settings.FileTransferDirection != FileTransferDirection.HostToControllerOnly,
+                allowRelay: true);
             _workspaceQueue = new FileWorkspaceQueue(_fileWorkspace,
                 App.Engine.SettingsService.Settings.ParallelFileTransfers);
+            _registeredVideoAuxHandle = new ClientAuxSessionHandle(_ => { })
+            {
+                SessionId = _launchArgs.SessionId,
+                TargetDeviceId = _launchArgs.TargetDeviceId,
+                AuxChannel = channel,
+                Workspace = _fileWorkspace,
+                PortMapping = _portMapping,
+                PeerSupportsUdpTunnel = _launchArgs.PeerSupportsUdpTunnel,
+                IsHeadlessAuxOnly = false,
+                GetTransportRoute = () => Volatile.Read(ref _uploadRoute)
+            };
         }
         Volatile.Write(ref _auxChannel, channel);
     }
@@ -230,6 +260,13 @@ public sealed partial class RemoteSessionWindow : Window
     private void StartAuxTransferAfterSessionReady()
     {
         SendAuxFeatureConfig();
+
+        if (_registeredVideoAuxHandle != null)
+        {
+            App.Engine.AuxSessionManager.RegisterActiveVideoSession(
+                _launchArgs.TargetDeviceId,
+                _registeredVideoAuxHandle);
+        }
 
         if (_sharedClipboardEnabled || _fileTransferEnabled)
         {
@@ -239,6 +276,12 @@ public sealed partial class RemoteSessionWindow : Window
 
     private void DisposeAuxTransferChannel()
     {
+        var regHandle = Interlocked.Exchange(ref _registeredVideoAuxHandle, null);
+        if (regHandle != null)
+        {
+            regHandle.Dispose();
+            _ = App.Engine.AuxSessionManager.UnregisterActiveVideoSessionAsync(_launchArgs.TargetDeviceId, regHandle);
+        }
         var shell = Interlocked.Exchange(ref _shellAssistance, null);
         if (shell != null)
         {

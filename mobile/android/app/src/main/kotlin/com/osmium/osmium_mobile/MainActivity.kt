@@ -34,6 +34,7 @@ import kotlin.math.min
 class MainActivity : FlutterActivity() {
     private var surfaceBridge: VideoSurfaceBridge? = null
     private val inputBridge = InputCaptureBridge()
+    private var storageBridge: OsmiumStorageBridge? = null
     private val avatarExecutor = Executors.newSingleThreadExecutor()
     private var pointerCaptureActive = false
     private var pointerCaptureDesired = false
@@ -44,6 +45,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        storageBridge = OsmiumStorageBridge(applicationContext)
+        storageBridge?.handleIncomingShareIntent(intent)
         extractDeepLink(intent)?.let { initialDeepLink = it }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -55,6 +58,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (storageBridge?.handleIncomingShareIntent(intent) == true) return
         val link = extractDeepLink(intent) ?: return
         val sink = deepLinkSink
         if (sink != null) {
@@ -143,6 +147,18 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "com.osmium.mobile/input_events"
         ).setStreamHandler(inputBridge)
+
+        val storage = storageBridge ?: OsmiumStorageBridge(applicationContext).also {
+            storageBridge = it
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.osmium.mobile/storage"
+        ).setMethodCallHandler(storage)
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.osmium.mobile/shared_files"
+        ).setStreamHandler(storage)
 
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -484,6 +500,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        storageBridge?.closeAll()
+        storageBridge = null
         setLowLatencyWifiLock(false)
         lowLatencyWifiLock = null
         avatarExecutor.shutdownNow()

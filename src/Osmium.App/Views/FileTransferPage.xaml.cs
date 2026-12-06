@@ -18,12 +18,18 @@ public sealed partial class FileTransferPage : Page
     private readonly Dictionary<long, FileTransferJobRow> _jobRows = new();
     private CancellationTokenSource? _pageLifetime;
     private RemoteSessionWindow? _session;
+    private AuxSessionLease? _auxLease;
+    private bool _connectingAux;
+    private string? _auxConnectError;
+    private IReadOnlyList<WorkspaceRoot> _remoteRoots = [];
+    private bool _suppressRootSelection;
     private FileWorkspace? _workspace;
     private FileWorkspaceQueue? _queue;
+    private FileWorkspaceQueue? _ownedHeadlessQueue;
     private WorkspaceFolder? _remote;
     private string _deviceId = "";
     private string _deviceName = "";
-    private string _localPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    private string _localPath = AuxTransferChannel.ReceivedFilesDirectory;
     private string _remoteRelative = "";
     private int _offset;
     private bool _loadingRemote;
@@ -76,8 +82,10 @@ public sealed partial class FileTransferPage : Page
         RemoteTitle.Text = LocalizationService.Format("FileTransfer_RemoteTitleFmt", _deviceName);
         ToolTipService.SetToolTip(RemoteTitle, _deviceName);
         _pageLifetime = new CancellationTokenSource();
+        _localPath = AuxTransferChannel.ReceivedFilesDirectory;
         if (!Directory.Exists(_localPath)) _localPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         _ = ReadLocalAsync(_localPath);
+        _ = EnsureAuxSessionAsync();
         Refresh();
         _timer.Start();
     }
@@ -89,6 +97,58 @@ public sealed partial class FileTransferPage : Page
         _pageLifetime?.Cancel();
         _pageLifetime?.Dispose();
         _pageLifetime = null;
+        _ownedHeadlessQueue?.Dispose();
+        _ownedHeadlessQueue = null;
+        _auxLease?.Dispose();
+        _auxLease = null;
+    }
+
+    private async Task EnsureAuxSessionAsync()
+    {
+        if (_connectingAux || _pageLifetime is not { } lifetime) return;
+        var existingWin = App.CurrentApp?.GetRemoteWindows().FirstOrDefault(window =>
+            window.MappingDeviceId == _deviceId && window.TransferSessionReady);
+        if (existingWin != null || _auxLease?.Session is { IsDisposed: false }) return;
+
+        _connectingAux = true;
+        _auxConnectError = null;
+        RefreshControls();
+        try
+        {
+            bool sameAccount = App.Engine.AccountService.FindPeerDevice(_deviceId) != null;
+            var (ok, err, lease) = await App.Engine.AuxSessionManager.AcquireAsync(
+                _deviceId,
+                accessCode: null,
+                lifetime.Token,
+                sameAccountConnect: sameAccount);
+            if (lifetime.IsCancellationRequested)
+            {
+                lease?.Dispose();
+                return;
+            }
+
+            if (ok && lease != null)
+            {
+                _auxLease?.Dispose();
+                _auxLease = lease;
+                _auxConnectError = null;
+            }
+            else
+            {
+                _auxConnectError = string.Equals(err, P2PCoordinator.PeerUpgradeRequiredErrorCode,
+                    StringComparison.OrdinalIgnoreCase)
+                    ? LocalizationService.GetString("FileTransfer_PeerUpgradeRequired")
+                    : err;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _connectingAux = false;
+            if (!lifetime.IsCancellationRequested) Refresh();
+        }
     }
 
     private static void Label(FrameworkElement control, string name)
@@ -117,18 +177,36 @@ public sealed partial class FileTransferPage : Page
     {
         var session = App.CurrentApp?.GetRemoteWindows().FirstOrDefault(window =>
             window.MappingDeviceId == _deviceId && window.TransferSessionReady);
-        var workspace = session?.TransferWorkspace;
+        var activeLeaseSession = _auxLease?.Session is { IsDisposed: false } ls ? ls : null;
+        var workspace = session?.TransferWorkspace ?? activeLeaseSession?.Workspace;
         if (!ReferenceEquals(_workspace, workspace))
         {
             _workspace = workspace;
             if (session?.TransferQueue is { } queue)
             {
+                _ownedHeadlessQueue?.Dispose();
+                _ownedHeadlessQueue = null;
                 _queue = queue;
-                _jobRows.Clear();
-                _rows.Clear();
-                _lastCompletedId = 0;
             }
+            else if (workspace != null)
+            {
+                _ownedHeadlessQueue?.Dispose();
+                _ownedHeadlessQueue = new FileWorkspaceQueue(
+                    workspace,
+                    App.Engine.SettingsService.Settings.ParallelFileTransfers);
+                _queue = _ownedHeadlessQueue;
+            }
+            else
+            {
+                _queue = null;
+            }
+
+            _jobRows.Clear();
+            _rows.Clear();
+            _lastCompletedId = 0;
             _remote = null;
+            _remoteRoots = [];
+            RemoteRootCombo.Visibility = Visibility.Collapsed;
             _remoteRelative = "";
             _offset = 0;
             _attemptedInitial = false;
@@ -140,7 +218,7 @@ public sealed partial class FileTransferPage : Page
         if (CanUseWorkspace && !_attemptedInitial && !_loadingRemote)
         {
             _attemptedInitial = true;
-            _ = ReadRemoteAsync("", 0);
+            _ = LoadRootsAndInitialFolderAsync();
         }
         if (!CanUseWorkspace) _attemptedInitial = false;
 
@@ -148,8 +226,43 @@ public sealed partial class FileTransferPage : Page
         RefreshControls();
     }
 
+    private async Task LoadRootsAndInitialFolderAsync()
+    {
+        if (_workspace is not { } workspace || _pageLifetime is not { } lifetime) return;
+        try
+        {
+            var roots = await workspace.ListRootsAsync(lifetime.Token);
+            if (!lifetime.IsCancellationRequested && ReferenceEquals(workspace, _workspace) && roots.Count > 0)
+            {
+                _remoteRoots = roots;
+                _suppressRootSelection = true;
+                RemoteRootCombo.ItemsSource = roots.Select(r => r.Label).ToArray();
+                RemoteRootCombo.SelectedIndex = 0;
+                RemoteRootCombo.Visibility = roots.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+                _suppressRootSelection = false;
+            }
+        }
+        catch
+        {
+            // Older host may not implement `roots`; fall back cleanly to `list("")`.
+        }
+
+        await ReadRemoteAsync("", 0);
+    }
+
+    private async void RemoteRootCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressRootSelection || RemoteRootCombo.SelectedIndex < 0 ||
+            RemoteRootCombo.SelectedIndex >= _remoteRoots.Count) return;
+        var root = _remoteRoots[RemoteRootCombo.SelectedIndex];
+        string targetPath = string.Equals(root.Id, "download", StringComparison.OrdinalIgnoreCase) ? "" : root.Path;
+        await ReadRemoteAsync(targetPath, 0);
+    }
+
     private bool CanUseWorkspace => _workspace != null &&
-        _session is { IsDirectTransferRoute: true, WorkspaceFileTransferEnabled: true };
+        (_session == null || _session.WorkspaceFileTransferEnabled);
+
+    private bool IsRelayWorkspace => _workspace?.IsRelay == true;
 
     private bool CanUpload => CanUseWorkspace && !_loadingRemote && _remote?.CanUpload == true;
     private bool CanDownload => CanUseWorkspace && !_loadingRemote && _remote?.CanDownload == true;
@@ -157,20 +270,20 @@ public sealed partial class FileTransferPage : Page
     private void RefreshControls()
     {
         if (ConnectionText == null) return;
-        string status = _session == null
-            ? LocalizationService.GetString("FileTransfer_ConnectFirst")
-            : !_session.IsDirectTransferRoute
-                ? LocalizationService.GetString("FileTransfer_WaitForDirect")
-                : _workspace == null
-                    ? LocalizationService.GetString("FileTransfer_EncryptionRequired")
-                    : !_session.WorkspaceFileTransferEnabled
-                        ? LocalizationService.GetString("FileTransfer_EnableForSession")
-                        : _remoteError ?? (_loadingRemote
-                            ? LocalizationService.GetString("FileTransfer_ReadingRemoteFolder")
+        string status = _connectingAux
+            ? LocalizationService.Format("FileTransfer_ConnectingAuxFmt", _deviceName)
+            : _workspace == null
+                ? (_auxConnectError ?? LocalizationService.GetString("FileTransfer_ConnectFirst"))
+                : (_session != null && !_session.WorkspaceFileTransferEnabled)
+                    ? LocalizationService.GetString("FileTransfer_EnableForSession")
+                    : _remoteError ?? (_loadingRemote
+                        ? LocalizationService.GetString("FileTransfer_ReadingRemoteFolder")
+                        : IsRelayWorkspace
+                            ? LocalizationService.Format("FileTransfer_ConnectedRelayFmt", _deviceName)
                             : LocalizationService.Format("FileTransfer_ConnectedDirectFmt", _deviceName));
         ConnectionText.Text = _notice ?? status;
         EnableButton.Visibility = _workspace != null && _session is
-            { WorkspaceFileTransferEnabled: false, IsDirectTransferRoute: true } ? Visibility.Visible : Visibility.Collapsed;
+            { WorkspaceFileTransferEnabled: false } ? Visibility.Visible : Visibility.Collapsed;
         int localSelected = LocalFiles.SelectedItems.Count;
         int remoteSelected = RemoteFiles.SelectedItems.OfType<FileTransferEntryRow>().Count(row => !row.Entry.Directory);
         UploadSelected.Content = localSelected == 0 ? LocalizationService.GetString("FileTransfer_UploadSelected")
@@ -334,15 +447,28 @@ public sealed partial class FileTransferPage : Page
 
     private async void RemoteUp_Click(object sender, RoutedEventArgs e)
     {
-        int slash = _remoteRelative.LastIndexOf('/');
-        await ReadRemoteAsync(slash < 0 ? "" : _remoteRelative[..slash], 0);
+        string trimmed = _remoteRelative.TrimEnd('/');
+        int slash = trimmed.LastIndexOf('/');
+        if (slash < 0)
+        {
+            await ReadRemoteAsync("", 0);
+            return;
+        }
+
+        string parent = trimmed[..slash];
+        if (parent.Length == 2 && char.IsAsciiLetter(parent[0]) && parent[1] == ':')
+        {
+            parent += "/";
+        }
+
+        await ReadRemoteAsync(parent, 0);
     }
 
     private async void RemoteRefresh_Click(object sender, RoutedEventArgs e) =>
         await ReadRemoteAsync(_remoteRelative, _offset);
 
     private async void Previous_Click(object sender, RoutedEventArgs e) =>
-        await ReadRemoteAsync(_remoteRelative, Math.Max(0, _offset - 24));
+        await ReadRemoteAsync(_remoteRelative, Math.Max(0, _offset - FileWorkspace.MaxListEntriesPerPage));
 
     private async void Next_Click(object sender, RoutedEventArgs e)
     {
@@ -507,5 +633,9 @@ public sealed partial class FileTransferPage : Page
     }
 
     private string WithinRemote(string name) => JoinRemote(_remoteRelative, name);
-    private static string JoinRemote(string directory, string name) => directory.Length == 0 ? name : $"{directory}/{name}";
+    private static string JoinRemote(string directory, string name)
+    {
+        if (string.IsNullOrEmpty(directory)) return name;
+        return directory.EndsWith('/') ? $"{directory}{name}" : $"{directory}/{name}";
+    }
 }
