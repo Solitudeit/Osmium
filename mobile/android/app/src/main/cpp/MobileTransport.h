@@ -109,7 +109,9 @@ namespace osmium::mobile
             int32_t codecPreference,
             int32_t enableHdr,
             int32_t timeoutMs,
-            std::string& outError);
+            std::string& outError,
+            uint16_t requestReservedFlags = proto::kAuthReservedUdpTunnel,
+            uint16_t* outPeerReservedFlags = nullptr);
 
         void Close();
         bool IsConnected() const
@@ -275,6 +277,7 @@ namespace osmium::mobile
         std::deque<RelayOutgoingPacket> m_RelayHighSendQueue;
         std::vector<uint8_t> m_RelayKeepalivePacket;
         std::deque<RelayOutgoingPacket> m_RelayAudioSendQueue;
+        std::deque<RelayOutgoingPacket> m_RelayUdpTunnelQueue;
         std::deque<RelayOutgoingPacket> m_RelayDropSendQueue;
 
         std::atomic<bool> m_KcpEnabled{false};

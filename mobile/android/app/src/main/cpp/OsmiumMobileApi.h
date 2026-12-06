@@ -65,6 +65,8 @@ typedef struct OsmiumMobileGamepadState
 // 6 = HostTextFocus (u8 active, u8 hasRect, u16 serial, f32 x/y/w/h; little-endian)
 // 7 = RequestSurfaceRebind (no payload)
 // 8 = HostCursorShape (flags = Win32 IDC_* standard cursor id, 0 = hidden; no payload)
+// 9 = HostGamepadRumble (u8 leftMotor, u8 rightMotor)
+// 10 = UdpTunnelData (binary payload)
 typedef struct OsmiumMobileEvent
 {
     int32_t type;
@@ -200,6 +202,16 @@ OSMIUM_MOBILE_API int32_t OsmiumMobile_AuthenticateClient(
     char* outErrorMsg,
     int32_t errorCap);
 
+OSMIUM_MOBILE_API int32_t OsmiumMobile_AuthenticateClientEx(
+    void* transport,
+    const uint8_t* authTag32,
+    const OsmiumMobileClientConfig* profile,
+    uint16_t requestReservedFlags,
+    int32_t timeoutMs,
+    uint16_t* outPeerReservedFlags,
+    char* outErrorMsg,
+    int32_t errorCap);
+
 OSMIUM_MOBILE_API void OsmiumMobile_DestroyTransport(void* transport);
 
 // ---------------------------------------------------------------------------
@@ -209,6 +221,11 @@ OSMIUM_MOBILE_API int32_t OsmiumMobile_StartSession(
     void* transport,
     int64_t surfaceHandleId,
     const OsmiumMobileClientConfig* cfg,
+    void** outSession);
+
+// Starts a headless Aux-Only utility session (zero video decoder, zero audio engine).
+OSMIUM_MOBILE_API int32_t OsmiumMobile_StartAuxSession(
+    void* transport,
     void** outSession);
 
 OSMIUM_MOBILE_API void OsmiumMobile_StopSession(void* session);
@@ -330,6 +347,11 @@ OSMIUM_MOBILE_API void OsmiumMobile_SendSystemAction(
 OSMIUM_MOBILE_API void OsmiumMobile_RequestIdr(void* session);
 
 OSMIUM_MOBILE_API int32_t OsmiumMobile_SendAuxData(
+    void* session,
+    const uint8_t* data,
+    int32_t len);
+
+OSMIUM_MOBILE_API int32_t OsmiumMobile_SendUdpTunnelData(
     void* session,
     const uint8_t* data,
     int32_t len);

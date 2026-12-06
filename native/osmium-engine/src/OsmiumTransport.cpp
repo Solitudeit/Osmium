@@ -3365,8 +3365,12 @@ namespace osmium
         int32_t dropGroupId = 0;
         if (isRelay)
         {
-            if (pktType == proto::AppPacketType::AudioFrame ||
-                pktType == proto::AppPacketType::ClientMicAudioFrame)
+            if (pktType == proto::AppPacketType::UdpTunnel)
+            {
+                dropGroupId = proto::kRelayDropGroupUdpTunnel;
+            }
+            else if (pktType == proto::AppPacketType::AudioFrame ||
+                     pktType == proto::AppPacketType::ClientMicAudioFrame)
             {
                 dropGroupId = -1;
             }

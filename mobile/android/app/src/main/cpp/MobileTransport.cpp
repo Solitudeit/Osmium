@@ -2072,6 +2072,7 @@ namespace osmium::mobile
             m_RelayHighSendQueue.clear();
             m_RelayKeepalivePacket.clear();
             m_RelayAudioSendQueue.clear();
+            m_RelayUdpTunnelQueue.clear();
             m_RelayDropSendQueue.clear();
         }
 
@@ -2117,7 +2118,9 @@ namespace osmium::mobile
                       ? &m_RelayHighSendQueue
                       : (!m_RelayAudioSendQueue.empty()
                              ? &m_RelayAudioSendQueue
-                             : (!m_RelayDropSendQueue.empty() ? &m_RelayDropSendQueue : nullptr));
+                             : (!m_RelayUdpTunnelQueue.empty()
+                                    ? &m_RelayUdpTunnelQueue
+                                    : (!m_RelayDropSendQueue.empty() ? &m_RelayDropSendQueue : nullptr)));
         if (!q)
         {
             const auto len = static_cast<int32_t>(m_RelayKeepalivePacket.size());
@@ -2717,6 +2720,7 @@ namespace osmium::mobile
         {
             const bool isAudio = (type == proto::AppPacketType::AudioFrame ||
                                   type == proto::AppPacketType::ClientMicAudioFrame);
+            const bool isUdpTunnel = (type == proto::AppPacketType::UdpTunnel);
             const bool droppable = (type == proto::AppPacketType::VideoChunk ||
                                     type == proto::AppPacketType::InputMouseMove);
             std::vector<uint8_t> wireVec(wirePtr, wirePtr + wireLen);
@@ -2735,6 +2739,14 @@ namespace osmium::mobile
                     m_RelayAudioSendQueue.pop_front();
                 }
                 m_RelayAudioSendQueue.push_back({std::move(wireVec), true});
+            }
+            else if (isUdpTunnel)
+            {
+                while (m_RelayUdpTunnelQueue.size() >= 64)
+                {
+                    m_RelayUdpTunnelQueue.pop_front();
+                }
+                m_RelayUdpTunnelQueue.push_back({std::move(wireVec), true});
             }
             else if (droppable)
             {
@@ -3026,11 +3038,15 @@ namespace osmium::mobile
         int32_t codecPreference,
         int32_t enableHdr,
         int32_t timeoutMs,
-        std::string& outError)
+        std::string& outError,
+        uint16_t requestReservedFlags,
+        uint16_t* outPeerReservedFlags)
     {
+        if (outPeerReservedFlags) *outPeerReservedFlags = 0;
         proto::AuthRequestPayload req{};
         req.hdr.type = static_cast<uint8_t>(proto::AppPacketType::AuthRequest);
         req.hdr.flags = proto::kLocalPeerCaps | proto::kPeerCapGamepadRumble;
+        req.hdr.reserved = requestReservedFlags;
         if (authTag) std::memcpy(req.authTag, authTag, 32);
         req.desiredWidth = desiredWidth;
         req.desiredHeight = desiredHeight;
@@ -3071,6 +3087,7 @@ namespace osmium::mobile
                 if (resp->accepted != 0)
                 {
                     SetPeerCaps(resp->hdr.flags);
+                    if (outPeerReservedFlags) *outPeerReservedFlags = resp->hdr.reserved;
                     LOGI("Client authenticated with host");
                     return 1;
                 }
@@ -3461,6 +3478,7 @@ namespace osmium::mobile
         {
             std::lock_guard<std::mutex> lock(m_RelaySendMutex);
             m_RelayAudioSendQueue.clear();
+            m_RelayUdpTunnelQueue.clear();
             m_RelayDropSendQueue.clear();
         }
 

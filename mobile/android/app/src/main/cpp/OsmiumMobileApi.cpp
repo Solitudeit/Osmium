@@ -96,6 +96,7 @@ namespace
         std::mutex audioAttachMutex;
         std::atomic<bool> audioMuted{false};
         OsmiumMobileClientConfig config{};
+        bool auxOnly = false;
         PlatformVideoDecoder decoder;
         AndroidAudioEngine audio;
         VideoReassembler reassembler;
@@ -259,9 +260,39 @@ namespace
         void PushEvent(int32_t type, int32_t flags, const uint8_t* data, size_t len)
         {
             std::lock_guard<std::mutex> lock(eventMutex);
-            if (eventQueue.size() > 256)
+            if (type == 10)
             {
-                eventQueue.pop_front();
+                // Cap queued unreliable UDP tunnel datagrams to 128 so they can never evict reliable AuxData/SessionEnded events.
+                size_t udpCount = 0;
+                for (const auto& q : eventQueue)
+                {
+                    if (q.type == 10) ++udpCount;
+                }
+                if (udpCount >= 128)
+                {
+                    for (auto it = eventQueue.begin(); it != eventQueue.end(); ++it)
+                    {
+                        if (it->type == 10)
+                        {
+                            eventQueue.erase(it);
+                            break;
+                        }
+                    }
+                }
+            }
+            else if (eventQueue.size() > 1024)
+            {
+                // Evict oldest non-critical event first; preserve reliable AuxData(3) and SessionEnded(4) where possible.
+                auto evictIt = eventQueue.begin();
+                for (auto it = eventQueue.begin(); it != eventQueue.end(); ++it)
+                {
+                    if (it->type != 3 && it->type != 4)
+                    {
+                        evictIt = it;
+                        break;
+                    }
+                }
+                eventQueue.erase(evictIt);
             }
             QueuedEvent ev;
             ev.type = type;
@@ -538,6 +569,15 @@ namespace
                 {
                     ctx->PushEvent(
                         3,
+                        0,
+                        plain.data() + sizeof(osmium::proto::AppPacketHeader),
+                        plain.size() - sizeof(osmium::proto::AppPacketHeader));
+                }
+                else if (type == osmium::proto::AppPacketType::UdpTunnel &&
+                         plain.size() > sizeof(osmium::proto::AppPacketHeader))
+                {
+                    ctx->PushEvent(
+                        10,
                         0,
                         plain.data() + sizeof(osmium::proto::AppPacketHeader),
                         plain.size() - sizeof(osmium::proto::AppPacketHeader));
@@ -1186,6 +1226,108 @@ extern "C"
         return 1;
     }
 
+    void AuxRecvLoop(MobileSessionContext* ctx)
+    {
+        constexpr uint64_t kPingIntervalMs = 2000ULL;
+        constexpr uint64_t kSilenceTimeoutMs = 20000ULL;
+        uint64_t lastPingMs = 0;
+        uint64_t lastRxMs = MobileTransport::NowMillis();
+        std::vector<uint8_t> plain;
+
+        while (!ctx->stopFlag.load(std::memory_order_acquire))
+        {
+            const uint64_t nowMs = MobileTransport::NowMillis();
+            if (nowMs - lastPingMs >= kPingIntervalMs)
+            {
+                lastPingMs = nowMs;
+                osmium::proto::PingPongPayload ping{};
+                ping.hdr.type = static_cast<uint8_t>(osmium::proto::AppPacketType::Ping);
+                ping.timestampUs = MobileTransport::NowMicros();
+                ctx->transport->SendEncrypted(osmium::proto::AppPacketType::Ping, &ping, sizeof(ping));
+            }
+
+            int r = ctx->transport->ReceiveEncrypted(plain, 25);
+            if (r < 0)
+            {
+                if (!ctx->stopFlag.load(std::memory_order_acquire))
+                {
+                    ctx->sessionActive.store(false, std::memory_order_release);
+                    ctx->PushStringEvent(4, "Transport closed");
+                }
+                break;
+            }
+
+            if (r == 0)
+            {
+                if (MobileTransport::NowMillis() - lastRxMs >= kSilenceTimeoutMs)
+                {
+                    ctx->sessionActive.store(false, std::memory_order_release);
+                    ctx->PushStringEvent(4, "Utility session timed out");
+                    break;
+                }
+                continue;
+            }
+
+            lastRxMs = MobileTransport::NowMillis();
+            if (plain.size() < sizeof(osmium::proto::AppPacketHeader)) continue;
+            const auto type = static_cast<osmium::proto::AppPacketType>(plain[0]);
+
+            if (type == osmium::proto::AppPacketType::Ping &&
+                plain.size() >= sizeof(osmium::proto::PingPongPayload))
+            {
+                const auto* ping = reinterpret_cast<const osmium::proto::PingPongPayload*>(plain.data());
+                osmium::proto::PingPongPayload pong{};
+                pong.hdr.type = static_cast<uint8_t>(osmium::proto::AppPacketType::Pong);
+                pong.timestampUs = ping->timestampUs;
+                pong.hostTimeUs = MobileTransport::NowMicros();
+                ctx->transport->SendEncrypted(osmium::proto::AppPacketType::Pong, &pong, sizeof(pong));
+            }
+            else if (type == osmium::proto::AppPacketType::Pong &&
+                     plain.size() >= sizeof(osmium::proto::PingPongPayload))
+            {
+                const auto* pong = reinterpret_cast<const osmium::proto::PingPongPayload*>(plain.data());
+                const uint64_t nowUs = MobileTransport::NowMicros();
+                if (nowUs >= pong->timestampUs)
+                {
+                    ctx->transport->RecordRttMs(static_cast<uint32_t>((nowUs - pong->timestampUs) / 1000ULL));
+                }
+            }
+            else if (type == osmium::proto::AppPacketType::AuxData &&
+                     plain.size() > sizeof(osmium::proto::AppPacketHeader))
+            {
+                ctx->PushEvent(
+                    3,
+                    0,
+                    plain.data() + sizeof(osmium::proto::AppPacketHeader),
+                    plain.size() - sizeof(osmium::proto::AppPacketHeader));
+            }
+            else if (type == osmium::proto::AppPacketType::UdpTunnel &&
+                     plain.size() > sizeof(osmium::proto::AppPacketHeader))
+            {
+                ctx->PushEvent(
+                    10,
+                    0,
+                    plain.data() + sizeof(osmium::proto::AppPacketHeader),
+                    plain.size() - sizeof(osmium::proto::AppPacketHeader));
+            }
+            else if (type == osmium::proto::AppPacketType::Disconnect)
+            {
+                ctx->sessionActive.store(false, std::memory_order_release);
+                std::string reason = "Host disconnected";
+                if (plain.size() > sizeof(osmium::proto::AppPacketHeader))
+                {
+                    const size_t n = std::min<size_t>(plain.size() - sizeof(osmium::proto::AppPacketHeader), 256);
+                    std::string payload(
+                        reinterpret_cast<const char*>(plain.data() + sizeof(osmium::proto::AppPacketHeader)), n);
+                    while (!payload.empty() && payload.back() == '\0') payload.pop_back();
+                    if (!payload.empty()) reason = std::move(payload);
+                }
+                ctx->PushStringEvent(4, reason);
+                break;
+            }
+        }
+    }
+
     int32_t OsmiumMobile_AuthenticateClient(
         void* transport,
         const uint8_t* authTag32,
@@ -1194,18 +1336,48 @@ extern "C"
         char* outErrorMsg,
         int32_t errorCap)
     {
-        if (!transport || !profile) return 0;
+        return OsmiumMobile_AuthenticateClientEx(
+            transport,
+            authTag32,
+            profile,
+            osmium::proto::kAuthReservedUdpTunnel,
+            timeoutMs,
+            nullptr,
+            outErrorMsg,
+            errorCap);
+    }
+
+    int32_t OsmiumMobile_AuthenticateClientEx(
+        void* transport,
+        const uint8_t* authTag32,
+        const OsmiumMobileClientConfig* profile,
+        uint16_t requestReservedFlags,
+        int32_t timeoutMs,
+        uint16_t* outPeerReservedFlags,
+        char* outErrorMsg,
+        int32_t errorCap)
+    {
+        if (outPeerReservedFlags) *outPeerReservedFlags = 0;
+        if (!transport) return 0;
         std::string err;
+        const int32_t desiredWidth = profile ? profile->desiredWidth : 0;
+        const int32_t desiredHeight = profile ? profile->desiredHeight : 0;
+        const int32_t desiredFps = profile ? profile->desiredFps : 0;
+        const int32_t desiredBitrateKbps = profile ? profile->desiredBitrateKbps : 0;
+        const int32_t codecPreference = profile ? profile->codecPreference : 0;
+        const int32_t enableHdr = profile ? profile->enableHdr : 0;
         int32_t status = static_cast<MobileTransport*>(transport)->AuthenticateClient(
             authTag32,
-            profile->desiredWidth,
-            profile->desiredHeight,
-            profile->desiredFps,
-            profile->desiredBitrateKbps,
-            profile->codecPreference,
-            profile->enableHdr,
+            desiredWidth,
+            desiredHeight,
+            desiredFps,
+            desiredBitrateKbps,
+            codecPreference,
+            enableHdr,
             timeoutMs,
-            err);
+            err,
+            requestReservedFlags,
+            outPeerReservedFlags);
         if (status <= 0 && outErrorMsg && errorCap > 0)
         {
             std::strncpy(outErrorMsg, err.c_str(), static_cast<size_t>(errorCap - 1));
@@ -1251,6 +1423,21 @@ extern "C"
         ctx->decodeThread = std::thread(DecodeLoop, ctx);
         *outSession = ctx;
         LOGI("Mobile session started (surface=%lld)", static_cast<long long>(surfaceHandleId));
+        return 1;
+    }
+
+    int32_t OsmiumMobile_StartAuxSession(
+        void* transport,
+        void** outSession)
+    {
+        if (!transport || !outSession) return 0;
+        auto* ctx = new MobileSessionContext();
+        ctx->transport = static_cast<MobileTransport*>(transport);
+        ctx->auxOnly = true;
+        ctx->audioMuted.store(true, std::memory_order_release);
+        ctx->recvThread = std::thread(AuxRecvLoop, ctx);
+        *outSession = ctx;
+        LOGI("Mobile Aux-Only utility session started");
         return 1;
     }
 
@@ -1315,8 +1502,11 @@ extern "C"
         if (ctx->audioRecvThread.joinable()) ctx->audioRecvThread.join();
         if (ctx->decodeThread.joinable()) ctx->decodeThread.join();
 
-        ctx->audio.StopAll();
-        ctx->decoder.Release();
+        if (!ctx->auxOnly)
+        {
+            ctx->audio.StopAll();
+            ctx->decoder.Release();
+        }
         delete ctx;
         LOGI("Mobile session stopped");
     }
@@ -1733,5 +1923,15 @@ extern "C"
         std::vector<uint8_t> buf(sizeof(osmium::proto::AppPacketHeader) + static_cast<size_t>(len), 0);
         std::memcpy(buf.data() + sizeof(osmium::proto::AppPacketHeader), data, static_cast<size_t>(len));
         return ctx->transport->SendEncrypted(osmium::proto::AppPacketType::AuxData, buf.data(), buf.size()) ? 1 : 0;
+    }
+
+    int32_t OsmiumMobile_SendUdpTunnelData(void* session, const uint8_t* data, int32_t len)
+    {
+        if (!session || !data || len <= 0 || static_cast<size_t>(len) > osmium::proto::kMaxUdpTunnelPacketBytes)
+            return 0;
+        auto* ctx = static_cast<MobileSessionContext*>(session);
+        std::vector<uint8_t> buf(sizeof(osmium::proto::AppPacketHeader) + static_cast<size_t>(len), 0);
+        std::memcpy(buf.data() + sizeof(osmium::proto::AppPacketHeader), data, static_cast<size_t>(len));
+        return ctx->transport->SendEncrypted(osmium::proto::AppPacketType::UdpTunnel, buf.data(), buf.size()) ? 1 : 0;
     }
 }

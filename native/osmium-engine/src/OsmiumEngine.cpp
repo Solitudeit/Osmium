@@ -282,6 +282,7 @@ namespace
         bool isExtendedDisplay = false;
         OsmiumClientConfig clientProfile{};
         OsmiumHostCallbacks callbacks{};
+        std::atomic<OsmiumUdpTunnelDataCallback> udpTunnelCallback{nullptr};
 
         HostCapture capture;
         HostPrivacyScreen privacyScreen;
@@ -3022,6 +3023,14 @@ namespace
                             static_cast<int32_t>(plain.size() - sizeof(proto::AppPacketHeader)));
                     }
                 }
+                else if (type == proto::AppPacketType::UdpTunnel && plain.size() > sizeof(proto::AppPacketHeader))
+                {
+                    if (auto cb = ctx->udpTunnelCallback.load(std::memory_order_acquire))
+                    {
+                        cb(plain.data() + sizeof(proto::AppPacketHeader),
+                           static_cast<int32_t>(plain.size() - sizeof(proto::AppPacketHeader)));
+                    }
+                }
                 else if (type == proto::AppPacketType::Disconnect)
                 {
                     ctx->stopFlag.store(true);
@@ -3727,7 +3736,9 @@ namespace
         bool hasPendingCursorShape = false;
         int32_t pendingCursorShape = 32512;
         OsmiumClientCursorShapeCallback cursorShapeCallback = nullptr;
+        OsmiumUdpTunnelDataCallback udpTunnelCallback = nullptr;
         std::deque<std::vector<uint8_t>> pendingAuxData;
+        std::deque<std::vector<uint8_t>> pendingUdpTunnelData;
 
         std::thread recvThread;
         std::thread audioRecvThread;
@@ -3862,6 +3873,9 @@ namespace
             OsmiumClientCursorShapeCallback cursorCb = nullptr;
             std::vector<uint8_t> auxPkt;
             bool hasAux = false;
+            std::vector<uint8_t> udpPkt;
+            bool hasUdp = false;
+            OsmiumUdpTunnelDataCallback udpCb = nullptr;
 
             {
                 std::unique_lock<std::mutex> lock(ctx->callbackMutex);
@@ -3871,7 +3885,8 @@ namespace
                         ctx->hasPendingStatusJson ||
                         !ctx->pendingDisplaySettingsJson.empty() ||
                         ctx->hasPendingCursorShape ||
-                        !ctx->pendingAuxData.empty();
+                        !ctx->pendingAuxData.empty() ||
+                        !ctx->pendingUdpTunnelData.empty();
                 });
                 if (ctx->stopFlag.load(std::memory_order_acquire)) break;
 
@@ -3900,6 +3915,13 @@ namespace
                     ctx->pendingAuxData.pop_front();
                     hasAux = true;
                 }
+                else if (!ctx->pendingUdpTunnelData.empty())
+                {
+                    udpPkt = std::move(ctx->pendingUdpTunnelData.front());
+                    ctx->pendingUdpTunnelData.pop_front();
+                    udpCb = ctx->udpTunnelCallback;
+                    hasUdp = true;
+                }
             }
 
             if (hasCursorShape && cursorCb)
@@ -3913,6 +3935,10 @@ namespace
             if (hasAux && ctx->callbacks.onAuxData && !auxPkt.empty())
             {
                 ctx->callbacks.onAuxData(auxPkt.data(), static_cast<int32_t>(auxPkt.size()));
+            }
+            if (hasUdp && udpCb && !udpPkt.empty())
+            {
+                udpCb(udpPkt.data(), static_cast<int32_t>(udpPkt.size()));
             }
         }
     }
@@ -4225,6 +4251,28 @@ namespace
                                 plain.data() + sizeof(proto::AppPacketHeader),
                                 plain.data() + plain.size());
                         }
+                        ctx->callbackCv.notify_one();
+                    }
+                }
+                else if (type == proto::AppPacketType::UdpTunnel && plain.size() > sizeof(proto::AppPacketHeader))
+                {
+                    bool notify = false;
+                    {
+                        std::lock_guard<std::mutex> lock(ctx->callbackMutex);
+                        if (ctx->udpTunnelCallback)
+                        {
+                            if (ctx->pendingUdpTunnelData.size() >= 256)
+                            {
+                                ctx->pendingUdpTunnelData.pop_front();
+                            }
+                            ctx->pendingUdpTunnelData.emplace_back(
+                                plain.data() + sizeof(proto::AppPacketHeader),
+                                plain.data() + plain.size());
+                            notify = true;
+                        }
+                    }
+                    if (notify)
+                    {
                         ctx->callbackCv.notify_one();
                     }
                 }
@@ -5532,11 +5580,25 @@ OSMIUM_API int32_t Osmium_AuthenticateClient(
     const OsmiumClientConfig* requestedProfile,
     int32_t timeoutMs)
 {
+    return Osmium_AuthenticateClientEx(
+        transport, authTag32, requestedProfile, proto::kAuthReservedUdpTunnel, timeoutMs, nullptr);
+}
+
+OSMIUM_API int32_t Osmium_AuthenticateClientEx(
+    void* transport,
+    const uint8_t* authTag32,
+    const OsmiumClientConfig* requestedProfile,
+    uint16_t requestReservedFlags,
+    int32_t timeoutMs,
+    uint16_t* outPeerReservedFlags)
+{
+    if (outPeerReservedFlags) *outPeerReservedFlags = 0;
     if (!transport || !authTag32) return 0;
     auto* t = static_cast<OsmiumTransport*>(transport);
 
     proto::AuthRequestPayload req{};
     req.hdr.flags = kWindowsPeerCaps;
+    req.hdr.reserved = requestReservedFlags;
     memcpy(req.authTag, authTag32, 32);
     if (requestedProfile)
     {
@@ -5572,6 +5634,7 @@ OSMIUM_API int32_t Osmium_AuthenticateClient(
             if (resp->accepted)
             {
                 t->SetPeerCaps(resp->hdr.flags);
+                if (outPeerReservedFlags) *outPeerReservedFlags = resp->hdr.reserved;
                 return 1;
             }
             OSM_LOG_WARN("Host rejected access code: %s", resp->message);
@@ -5590,6 +5653,20 @@ OSMIUM_API int32_t Osmium_WaitClientAuthHost(
     int32_t timeoutMs,
     OsmiumClientConfig* outNegotiatedProfile)
 {
+    return Osmium_WaitClientAuthHostEx(
+        transport, expectedTempTag32, expectedFixedTag32, hasFixedCode, timeoutMs, outNegotiatedProfile, nullptr);
+}
+
+OSMIUM_API int32_t Osmium_WaitClientAuthHostEx(
+    void* transport,
+    const uint8_t* expectedTempTag32,
+    const uint8_t* expectedFixedTag32,
+    int32_t hasFixedCode,
+    int32_t timeoutMs,
+    OsmiumClientConfig* outNegotiatedProfile,
+    uint16_t* outClientReservedFlags)
+{
+    if (outClientReservedFlags) *outClientReservedFlags = 0;
     if (!transport || !expectedTempTag32) return 0;
     auto* t = static_cast<OsmiumTransport*>(transport);
 
@@ -5619,7 +5696,9 @@ OSMIUM_API int32_t Osmium_WaitClientAuthHost(
             if (matched)
             {
                 t->SetPeerCaps(req->hdr.flags);
+                if (outClientReservedFlags) *outClientReservedFlags = req->hdr.reserved;
                 resp.hdr.flags = kWindowsPeerCaps;
+                resp.hdr.reserved = proto::kLocalAuthReservedCaps;
                 resp.accepted = 1;
                 resp.errorCode = 0;
                 CopyStringSafe(resp.message, sizeof(resp.message), "Authenticated");
@@ -5870,6 +5949,262 @@ OSMIUM_API int32_t Osmium_HostSendAuxData(void* hostHandle, const uint8_t* data,
                sizeof(proto::AppPacketHeader) + static_cast<size_t>(length))
                ? 1
                : 0;
+}
+
+OSMIUM_API void Osmium_HostSetUdpTunnelCallback(void* hostHandle, OsmiumUdpTunnelDataCallback cb)
+{
+    if (!hostHandle) return;
+    auto* ctx = static_cast<HostSessionContext*>(hostHandle);
+    ctx->udpTunnelCallback.store(cb, std::memory_order_release);
+}
+
+OSMIUM_API int32_t Osmium_HostSendUdpTunnelData(void* hostHandle, const uint8_t* data, int32_t length)
+{
+    if (!hostHandle || !data || length <= 0 ||
+        static_cast<size_t>(length) > proto::kMaxUdpTunnelPacketBytes)
+    {
+        return 0;
+    }
+
+    auto* ctx = static_cast<HostSessionContext*>(hostHandle);
+    if (!ctx->transport || ctx->stopFlag.load(std::memory_order_acquire))
+    {
+        return 0;
+    }
+
+    uint8_t pkt[sizeof(proto::AppPacketHeader) + proto::kMaxUdpTunnelPacketBytes];
+    memset(pkt, 0, sizeof(proto::AppPacketHeader));
+    memcpy(pkt + sizeof(proto::AppPacketHeader), data, static_cast<size_t>(length));
+    return ctx->transport->SendEncrypted(
+               proto::AppPacketType::UdpTunnel,
+               pkt,
+               sizeof(proto::AppPacketHeader) + static_cast<size_t>(length))
+               ? 1
+               : 0;
+}
+
+namespace
+{
+    struct AuxSessionContext
+    {
+        OsmiumTransport* transport = nullptr;
+        bool isHost = false;
+        OsmiumAuxSessionCallbacks callbacks{};
+        std::atomic<bool> stopFlag{false};
+        std::atomic<bool> endedNotified{false};
+        std::thread recvThread;
+    };
+
+    void NotifyAuxEnded(AuxSessionContext* ctx, int32_t reasonCode, const char* msg)
+    {
+        if (!ctx) return;
+        if (!ctx->endedNotified.exchange(true, std::memory_order_acq_rel))
+        {
+            if (ctx->callbacks.onEnded)
+            {
+                ctx->callbacks.onEnded(reasonCode, msg ? msg : "");
+            }
+        }
+    }
+
+    void AuxSessionRecvLoop(AuxSessionContext* ctx)
+    {
+        if (!ctx || !ctx->transport) return;
+        constexpr uint64_t kPingIntervalMs = 2000ULL;
+        constexpr uint64_t kSilenceTimeoutMs = 20000ULL;
+        uint64_t lastPingMs = 0;
+        uint64_t lastRxMs = NowMillis();
+        std::vector<uint8_t> plain;
+
+        while (!ctx->stopFlag.load(std::memory_order_acquire))
+        {
+            const uint64_t nowMs = NowMillis();
+            if (nowMs - lastPingMs >= kPingIntervalMs)
+            {
+                lastPingMs = nowMs;
+                proto::PingPongPayload ping{};
+                ping.timestampUs = NowMicros();
+                ctx->transport->SendEncrypted(proto::AppPacketType::Ping, &ping, sizeof(ping));
+            }
+
+            int r = ctx->transport->ReceiveEncrypted(plain, 25);
+            if (r < 0)
+            {
+                if (!ctx->stopFlag.load(std::memory_order_acquire))
+                {
+                    ctx->stopFlag.store(true, std::memory_order_release);
+                    NotifyAuxEnded(ctx, -1, "Transport closed");
+                }
+                break;
+            }
+
+            if (r == 0)
+            {
+                if (NowMillis() - lastRxMs >= kSilenceTimeoutMs)
+                {
+                    ctx->stopFlag.store(true, std::memory_order_release);
+                    NotifyAuxEnded(ctx, -2, "Utility session timed out");
+                    break;
+                }
+                continue;
+            }
+
+            lastRxMs = NowMillis();
+            if (plain.size() < sizeof(proto::AppPacketHeader)) continue;
+            const auto type = static_cast<proto::AppPacketType>(plain[0]);
+
+            if (type == proto::AppPacketType::Ping && plain.size() >= sizeof(proto::PingPongPayload))
+            {
+                const auto* ping = reinterpret_cast<const proto::PingPongPayload*>(plain.data());
+                proto::PingPongPayload pong{};
+                pong.timestampUs = ping->timestampUs;
+                pong.hostTimeUs = NowMicros();
+                ctx->transport->SendEncrypted(proto::AppPacketType::Pong, &pong, sizeof(pong));
+            }
+            else if (type == proto::AppPacketType::Pong && plain.size() >= sizeof(proto::PingPongPayload))
+            {
+                const auto* pong = reinterpret_cast<const proto::PingPongPayload*>(plain.data());
+                const uint64_t nowUs = NowMicros();
+                if (nowUs >= pong->timestampUs)
+                {
+                    ctx->transport->RecordRttMs(static_cast<uint32_t>((nowUs - pong->timestampUs) / 1000ULL));
+                }
+            }
+            else if (type == proto::AppPacketType::AuxData && plain.size() > sizeof(proto::AppPacketHeader))
+            {
+                if (ctx->callbacks.onAuxData)
+                {
+                    ctx->callbacks.onAuxData(
+                        plain.data() + sizeof(proto::AppPacketHeader),
+                        static_cast<int32_t>(plain.size() - sizeof(proto::AppPacketHeader)));
+                }
+            }
+            else if (type == proto::AppPacketType::UdpTunnel && plain.size() > sizeof(proto::AppPacketHeader))
+            {
+                if (ctx->callbacks.onUdpTunnelData)
+                {
+                    ctx->callbacks.onUdpTunnelData(
+                        plain.data() + sizeof(proto::AppPacketHeader),
+                        static_cast<int32_t>(plain.size() - sizeof(proto::AppPacketHeader)));
+                }
+            }
+            else if (type == proto::AppPacketType::Disconnect)
+            {
+                std::string reason = "Peer disconnected";
+                if (plain.size() > sizeof(proto::AppPacketHeader))
+                {
+                    const size_t n = std::min<size_t>(plain.size() - sizeof(proto::AppPacketHeader), 256);
+                    std::string payload(
+                        reinterpret_cast<const char*>(plain.data() + sizeof(proto::AppPacketHeader)), n);
+                    while (!payload.empty() && payload.back() == '\0') payload.pop_back();
+                    if (!payload.empty()) reason = std::move(payload);
+                }
+                ctx->stopFlag.store(true, std::memory_order_release);
+                NotifyAuxEnded(ctx, 0, reason.c_str());
+                break;
+            }
+        }
+    }
+}
+
+OSMIUM_API int32_t Osmium_StartAuxSession(
+    void* transport,
+    int32_t isHost,
+    const OsmiumAuxSessionCallbacks* callbacks,
+    void** outAuxHandle)
+{
+    if (!transport || !outAuxHandle) return 0;
+    auto* ctx = new AuxSessionContext();
+    ctx->transport = static_cast<OsmiumTransport*>(transport);
+    ctx->isHost = (isHost != 0);
+    if (callbacks) ctx->callbacks = *callbacks;
+    ctx->recvThread = std::thread(AuxSessionRecvLoop, ctx);
+    *outAuxHandle = ctx;
+    return 1;
+}
+
+OSMIUM_API void Osmium_StopAuxSession(void* auxHandle, const char* reasonUtf8)
+{
+    if (!auxHandle) return;
+    auto* ctx = static_cast<AuxSessionContext*>(auxHandle);
+    ctx->stopFlag.store(true, std::memory_order_release);
+    if (ctx->transport)
+    {
+        if (reasonUtf8 && reasonUtf8[0] != '\0')
+        {
+            const size_t rlen = std::min<size_t>(strlen(reasonUtf8), 256);
+            std::vector<uint8_t> pkt(sizeof(proto::AppPacketHeader) + rlen, 0);
+            memcpy(pkt.data() + sizeof(proto::AppPacketHeader), reasonUtf8, rlen);
+            ctx->transport->SendEncrypted(proto::AppPacketType::Disconnect, pkt.data(), pkt.size());
+        }
+        else
+        {
+            proto::AppPacketHeader disc{};
+            ctx->transport->SendEncrypted(proto::AppPacketType::Disconnect, &disc, sizeof(disc));
+        }
+    }
+    if (ctx->recvThread.joinable())
+    {
+        ctx->recvThread.join();
+    }
+    delete ctx;
+}
+
+OSMIUM_API int32_t Osmium_AuxSendAuxData(void* auxHandle, const uint8_t* data, int32_t length)
+{
+    if (!auxHandle || !data || length <= 0 ||
+        static_cast<size_t>(length) > proto::kMaxAuxDataPayload)
+    {
+        return 0;
+    }
+
+    auto* ctx = static_cast<AuxSessionContext*>(auxHandle);
+    if (!ctx->transport || ctx->stopFlag.load(std::memory_order_acquire))
+    {
+        return 0;
+    }
+
+    uint8_t pkt[sizeof(proto::AppPacketHeader) + proto::kMaxAuxDataPayload];
+    memset(pkt, 0, sizeof(proto::AppPacketHeader));
+    memcpy(pkt + sizeof(proto::AppPacketHeader), data, static_cast<size_t>(length));
+    return ctx->transport->SendEncrypted(
+               proto::AppPacketType::AuxData,
+               pkt,
+               sizeof(proto::AppPacketHeader) + static_cast<size_t>(length))
+               ? 1
+               : 0;
+}
+
+OSMIUM_API int32_t Osmium_AuxSendUdpTunnelData(void* auxHandle, const uint8_t* data, int32_t length)
+{
+    if (!auxHandle || !data || length <= 0 ||
+        static_cast<size_t>(length) > proto::kMaxUdpTunnelPacketBytes)
+    {
+        return 0;
+    }
+
+    auto* ctx = static_cast<AuxSessionContext*>(auxHandle);
+    if (!ctx->transport || ctx->stopFlag.load(std::memory_order_acquire))
+    {
+        return 0;
+    }
+
+    uint8_t pkt[sizeof(proto::AppPacketHeader) + proto::kMaxUdpTunnelPacketBytes];
+    memset(pkt, 0, sizeof(proto::AppPacketHeader));
+    memcpy(pkt + sizeof(proto::AppPacketHeader), data, static_cast<size_t>(length));
+    return ctx->transport->SendEncrypted(
+               proto::AppPacketType::UdpTunnel,
+               pkt,
+               sizeof(proto::AppPacketHeader) + static_cast<size_t>(length))
+               ? 1
+               : 0;
+}
+
+OSMIUM_API int32_t Osmium_AuxGetTransportRoute(void* auxHandle)
+{
+    if (!auxHandle) return 0;
+    auto* ctx = static_cast<AuxSessionContext*>(auxHandle);
+    return ctx->transport ? ctx->transport->GetTransportRoute() : 0;
 }
 
 OSMIUM_API int32_t Osmium_StartClientEmbedded(
@@ -6470,6 +6805,40 @@ OSMIUM_API int32_t Osmium_ClientSendAuxData(void* clientHandle, const uint8_t* d
     memcpy(pkt + sizeof(proto::AppPacketHeader), data, static_cast<size_t>(length));
     return ctx->transport->SendEncrypted(
                proto::AppPacketType::AuxData,
+               pkt,
+               sizeof(proto::AppPacketHeader) + static_cast<size_t>(length))
+               ? 1
+               : 0;
+}
+
+OSMIUM_API void Osmium_ClientSetUdpTunnelCallback(void* clientHandle, OsmiumUdpTunnelDataCallback cb)
+{
+    if (!clientHandle) return;
+    auto* ctx = static_cast<EmbeddedClientContext*>(clientHandle);
+    std::lock_guard<std::mutex> lock(ctx->callbackMutex);
+    ctx->udpTunnelCallback = cb;
+}
+
+OSMIUM_API int32_t Osmium_ClientSendUdpTunnelData(void* clientHandle, const uint8_t* data, int32_t length)
+{
+    if (!clientHandle || !data || length <= 0 ||
+        static_cast<size_t>(length) > proto::kMaxUdpTunnelPacketBytes)
+    {
+        return 0;
+    }
+
+    auto* ctx = static_cast<EmbeddedClientContext*>(clientHandle);
+    if (!ctx->transport || ctx->stopFlag.load(std::memory_order_acquire) ||
+        ctx->remoteEnded.load(std::memory_order_acquire))
+    {
+        return 0;
+    }
+
+    uint8_t pkt[sizeof(proto::AppPacketHeader) + proto::kMaxUdpTunnelPacketBytes];
+    memset(pkt, 0, sizeof(proto::AppPacketHeader));
+    memcpy(pkt + sizeof(proto::AppPacketHeader), data, static_cast<size_t>(length));
+    return ctx->transport->SendEncrypted(
+               proto::AppPacketType::UdpTunnel,
                pkt,
                sizeof(proto::AppPacketHeader) + static_cast<size_t>(length))
                ? 1

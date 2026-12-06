@@ -210,6 +210,8 @@ typedef void (*OsmiumHostStatsCallback)(const OsmiumHostStats* stats);
 typedef void (*OsmiumHostEndedCallback)(int32_t reasonCode, const char* reasonMessage);
 typedef int32_t (*OsmiumHostDriverConfirmCallback)(int32_t actionType);
 typedef void (*OsmiumAuxDataCallback)(const uint8_t* data, int32_t length);
+typedef void (*OsmiumUdpTunnelDataCallback)(const uint8_t* data, int32_t length);
+typedef void (*OsmiumAuxSessionEndedCallback)(int32_t reasonCode, const char* reasonMessage);
 typedef int32_t (*OsmiumRelaySendCallback)(const uint8_t* data, int32_t length, int32_t isDroppable);
 
 typedef struct OsmiumClientCallbacks
@@ -230,6 +232,14 @@ typedef struct OsmiumHostCallbacks
     OsmiumHostDriverConfirmCallback onConfirmDriverAction;
     OsmiumAuxDataCallback onAuxData;
 } OsmiumHostCallbacks;
+
+typedef struct OsmiumAuxSessionCallbacks
+{
+    OsmiumAuxDataCallback onAuxData;
+    OsmiumUdpTunnelDataCallback onUdpTunnelData;
+    OsmiumAuxSessionEndedCallback onEnded;
+    OsmiumLogCallback onLog;
+} OsmiumAuxSessionCallbacks;
 
 typedef struct OsmiumAdvancedTuning
 {
@@ -361,6 +371,14 @@ OSMIUM_API int32_t Osmium_AuthenticateClient(
     const OsmiumClientConfig* requestedProfile,
     int32_t timeoutMs);
 
+OSMIUM_API int32_t Osmium_AuthenticateClientEx(
+    void* transport,
+    const uint8_t* authTag32,
+    const OsmiumClientConfig* requestedProfile,
+    uint16_t requestReservedFlags,
+    int32_t timeoutMs,
+    uint16_t* outPeerReservedFlags);
+
 OSMIUM_API int32_t Osmium_WaitClientAuthHost(
     void* transport,
     const uint8_t* expectedTempTag32,
@@ -368,6 +386,15 @@ OSMIUM_API int32_t Osmium_WaitClientAuthHost(
     int32_t hasFixedCode,
     int32_t timeoutMs,
     OsmiumClientConfig* outNegotiatedProfile);
+
+OSMIUM_API int32_t Osmium_WaitClientAuthHostEx(
+    void* transport,
+    const uint8_t* expectedTempTag32,
+    const uint8_t* expectedFixedTag32,
+    int32_t hasFixedCode,
+    int32_t timeoutMs,
+    OsmiumClientConfig* outNegotiatedProfile,
+    uint16_t* outClientReservedFlags);
 
 OSMIUM_API int32_t Osmium_StartHostSession(
     void* transport,
@@ -380,6 +407,18 @@ OSMIUM_API void Osmium_StopHostSession(void* hostHandle);
 OSMIUM_API int32_t Osmium_AttachHostAudioTransport(void* hostHandle, void* audioTransport);
 OSMIUM_API void Osmium_HostAllowPrivacyScreen(void* hostHandle, const wchar_t* wallpaperPath);
 OSMIUM_API int32_t Osmium_HostSendAuxData(void* hostHandle, const uint8_t* data, int32_t length);
+OSMIUM_API void Osmium_HostSetUdpTunnelCallback(void* hostHandle, OsmiumUdpTunnelDataCallback cb);
+OSMIUM_API int32_t Osmium_HostSendUdpTunnelData(void* hostHandle, const uint8_t* data, int32_t length);
+
+OSMIUM_API int32_t Osmium_StartAuxSession(
+    void* transport,
+    int32_t isHost,
+    const OsmiumAuxSessionCallbacks* callbacks,
+    void** outAuxHandle);
+OSMIUM_API void Osmium_StopAuxSession(void* auxHandle, const char* reasonUtf8);
+OSMIUM_API int32_t Osmium_AuxSendAuxData(void* auxHandle, const uint8_t* data, int32_t length);
+OSMIUM_API int32_t Osmium_AuxSendUdpTunnelData(void* auxHandle, const uint8_t* data, int32_t length);
+OSMIUM_API int32_t Osmium_AuxGetTransportRoute(void* auxHandle);
 
 OSMIUM_API int32_t Osmium_StartClientEmbedded(
     void* transport,
@@ -438,6 +477,8 @@ OSMIUM_API void Osmium_ClientSetOutputVolume(void* clientHandle, float volume);
 
 OSMIUM_API void Osmium_ClientSetMute(void* clientHandle, int32_t muted);
 OSMIUM_API int32_t Osmium_ClientSendAuxData(void* clientHandle, const uint8_t* data, int32_t length);
+OSMIUM_API void Osmium_ClientSetUdpTunnelCallback(void* clientHandle, OsmiumUdpTunnelDataCallback cb);
+OSMIUM_API int32_t Osmium_ClientSendUdpTunnelData(void* clientHandle, const uint8_t* data, int32_t length);
 
 OSMIUM_API int32_t Osmium_RunClientSession(
     void* transport,

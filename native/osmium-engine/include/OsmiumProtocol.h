@@ -67,7 +67,8 @@ namespace osmium::proto
         HostDisplaySettings = 0x46,
         KcpSegment = 0x50,
         P2pUpgradeControl = 0x51,
-        P2pPathProbe = 0x52
+        P2pPathProbe = 0x52,
+        UdpTunnel = 0x53
     };
 
     enum class VideoCodecId : uint8_t
@@ -95,6 +96,16 @@ namespace osmium::proto
     constexpr uint8_t kPeerCapPersistentRoutes = 0x01;
     constexpr uint8_t kLocalPeerCaps = kPeerCapVideoFec | kPeerCapInputStateSync | kPeerCapP2pUpgrade |
         kPeerCapAdaptiveRoute | kPeerCapPersistentRoutes;
+
+    // Extended session capability bits carried in AuthRequestPayload/AuthResponsePayload.hdr.reserved.
+    // Older v1.3.0 peers leave hdr.reserved == 0, enabling zero-breakage capability negotiation.
+    constexpr uint16_t kAuthReservedAuxOnly = 0x0001;
+    constexpr uint16_t kAuthReservedUdpTunnel = 0x0002;
+    constexpr uint16_t kLocalAuthReservedCaps = kAuthReservedAuxOnly | kAuthReservedUdpTunnel;
+
+    // Sentinel dropGroupId emitted to CloudRelayTransport for AppPacketType::UdpTunnel
+    // so relay queues isolate UDP tunnel packets from both reliable control (0) and video frames.
+    constexpr int32_t kRelayDropGroupUdpTunnel = (-2147483647 - 1);
 
     enum class P2pUpgradeOp : uint8_t
     {
@@ -473,6 +484,16 @@ namespace osmium::proto
     static_assert(kMaxLanVideoChunkPayload + sizeof(EncryptedFrameHeader) + sizeof(VideoFecHeader) + 28 <= 1500,
                   "LAN FEC parity datagrams must fit a 1500-byte IPv4 MTU");
     constexpr size_t kMaxAuxDataPayload = 1240;
+    constexpr size_t kUdpTunnelHeaderSize = 9; // ruleId(u16) + flowId(u32) + flags(u8) + payloadLen(u16)
+    constexpr size_t kMaxWanUdpTunnelDataPayload = 1099;
+    constexpr size_t kMaxLanUdpTunnelDataPayload = 1380;
+    constexpr size_t kMaxUdpTunnelPacketBytes = kUdpTunnelHeaderSize + kMaxLanUdpTunnelDataPayload;
+    static_assert(kUdpTunnelHeaderSize + kMaxWanUdpTunnelDataPayload + sizeof(EncryptedFrameHeader) +
+                      sizeof(AppPacketHeader) + 48 <= 1200,
+                  "WAN UDP tunnel datagrams must fit the 1200-byte QUIC/cellular safe MTU");
+    static_assert(kUdpTunnelHeaderSize + kMaxLanUdpTunnelDataPayload + sizeof(EncryptedFrameHeader) +
+                      sizeof(AppPacketHeader) + 28 <= 1500,
+                  "LAN UDP tunnel datagrams must fit a 1500-byte IPv4 MTU");
 
     constexpr uint32_t kKcpConvControl = 1;
     constexpr uint32_t kKcpConvAux = 2;
