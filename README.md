@@ -26,8 +26,8 @@
 - High-FPS Streaming: 4K+ and up to 240 FPS with H.264/HEVC/AV1 encoding & decoding, HDR, and YUV 4:4:4 color mode
 - Bidirectional Audio: Host system audio streaming, client microphone passthrough, and virtual audio switching
 - Gamepad & Input: Built-in controller support and custom key mapping, host/virtual/smart mouse modes, multi-touch, and optional virtual peripheral drivers
-- Remote Assistance: Multi-monitor switching, Privacy Screen, bidirectional clipboard sync, and file transfer
-- Unattended & Power Control: System service auto-start, Wake-on-LAN, remote shutdown/restart/sleep/lock, Quick Launch, and Ctrl+Alt+Del / Task Manager shortcuts
+- Remote Assistance: Multi-monitor switching, Privacy Screen, bidirectional clipboard sync, and resumable full-disk file transfer (available both headless from Device Detail and in-session)
+- Unattended & Power Control: Out-of-the-box system service auto-start & tray residency, headless TCP/UDP port forwarding, Wake-on-LAN, remote shutdown/restart/sleep/lock, Quick Launch, and Ctrl+Alt+Del / Task Manager shortcuts
 - Multi-Platform: Windows 10/11 host & client, Android mobile client, and zero-install Web client
 - Connectivity: P2P direct connection first across LAN, IPv6, and WAN, with automatic relay fallback on restricted networks
 - Account & Security: End-to-end encrypted sessions, two-factor authentication, OAuth, QR login, revocable login keys, and multi-device management
@@ -46,6 +46,13 @@
 - Sign in on the **Account** page with email, OAuth, QR code, or a login key to sync your device list, or enable remote access on the host
 - Select an online host from your device list or enter its Device ID to connect
 - Adjust resolution, frame rate, codec, mouse mode, audio, or privacy screen from the in-session control bar
+
+### Headless File Transfer & TCP/UDP Port Forwarding (Windows & Android)
+
+Open **File Transfer** or **Port Forwarding** directly from a device's detail page without launching a remote desktop video stream, or open them from the in-session control sidebar while viewing the remote screen.
+
+- **File Transfer**: Pure transfer tool (no remote delete/rename) supporting same-account full-disk read-only browsing, multi-file & folder upload/download, `.part` resumable transfers, and Cloud Relay fallback. Received files default to `<InstallDir>\Download` on Windows and `/sdcard/Download/Osmium/` on Android.
+- **TCP/UDP Port Forwarding**: Same-account unattended auto-approval for host loopback and LAN targets, supporting `127.0.0.1` local bindings or `0.0.0.0` LAN sharing (automatically stopped on Wi-Fi/network changes for safety), with Android foreground service keep-alive.
 
 ### Remote shell assistance
 
