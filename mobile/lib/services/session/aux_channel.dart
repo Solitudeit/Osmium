@@ -153,8 +153,11 @@ class AuxTransferChannel {
   }) : _startRetransmitMs = reliableUnderlyingTransport ? 600 : 200,
        _chunkRetransmitMs = reliableUnderlyingTransport ? 600 : 140,
        _maxBurst = reliableUnderlyingTransport ? 20 : 10,
+       // ignore: prefer_initializing_formals
        _sendRaw = sendRaw,
+       // ignore: prefer_initializing_formals
        _sendUdpTunnel = sendUdpTunnel,
+       // ignore: prefer_initializing_formals
        _getTransportRoute = getTransportRoute {
     _pumpTimer = Timer.periodic(
       const Duration(milliseconds: 20),

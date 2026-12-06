@@ -26,7 +26,8 @@ class MobileAuxSessionHandle {
     required this.isHeadlessAuxOnly,
     required this.getTransportRoute,
     required void Function(String? reason) onDispose,
-  }) : _onDispose = onDispose;
+  }) : // ignore: prefer_initializing_formals
+       _onDispose = onDispose;
 
   final String sessionId;
   final String targetDeviceId;
@@ -63,7 +64,8 @@ class MobileAuxSessionLease {
     required this.deviceId,
     required this.session,
     required void Function() onRelease,
-  }) : _onRelease = onRelease;
+  }) : // ignore: prefer_initializing_formals
+       _onRelease = onRelease;
 
   final String deviceId;
   final MobileAuxSessionHandle session;

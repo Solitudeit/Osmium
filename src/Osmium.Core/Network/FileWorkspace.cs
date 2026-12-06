@@ -42,7 +42,7 @@ public sealed class FileWorkspaceException(string code) : IOException(code)
 public sealed class FileWorkspace : IDisposable
 {
     public const int MaxParallelFiles = 8;
-    internal const int MaxListEntriesPerPage = 40;
+    public const int MaxListEntriesPerPage = 40;
     internal const int MaxListPacketBytes = 14000;
     internal const long DirCacheTtlMs = 5000;
     internal const string PartFilePrefix = ".osmium-incoming-";

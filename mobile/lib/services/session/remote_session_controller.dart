@@ -222,7 +222,7 @@ class RemoteSessionController extends ChangeNotifier {
        profile = profile ?? RemoteSessionProfile(),
        _isolateEngineFactory = isolateEngineFactory ?? OsmiumEngine.new,
        _transportOpRunner = transportOpRunner ?? _defaultTransportOpRunner,
-       _engineOpRunner = engineOpRunner ?? _defaultEngineOpRunner {}
+       _engineOpRunner = engineOpRunner ?? _defaultEngineOpRunner;
 
   final OsmiumEngine engine;
   final PlatformBridge platformBridge;

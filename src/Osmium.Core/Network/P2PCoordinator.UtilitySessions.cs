@@ -27,7 +27,7 @@ public sealed class ClientAuxSessionHandle : IDisposable
 
     public event Action<string>? Ended;
 
-    internal ClientAuxSessionHandle(Action<string?> disposeAction)
+    public ClientAuxSessionHandle(Action<string?> disposeAction)
     {
         _disposeAction = disposeAction;
     }
