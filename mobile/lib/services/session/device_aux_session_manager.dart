@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:osmium_mobile/core/models/device_identity.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/services/engine/native_bindings.dart';
@@ -99,10 +100,20 @@ class DeviceAuxSessionManager extends ChangeNotifier {
     required this.engine,
     required this.getSettings,
     required this.getLtoken,
-  });
+  }) {
+    if (Platform.isAndroid) {
+      _tunnelEventSub = _tunnelEvents
+          .receiveBroadcastStream()
+          .listen(_handleTunnelEvent, onError: (_) {});
+    }
+  }
 
   static const String peerUpgradeRequiredCode = 'PEER_UPGRADE_REQUIRED';
   static const Duration idleGracePeriod = Duration(seconds: 60);
+  static const MethodChannel _tunnelService =
+      MethodChannel('com.osmium.mobile/tunnel_service');
+  static const EventChannel _tunnelEvents =
+      EventChannel('com.osmium.mobile/tunnel_events');
 
   final SignalingClient signaling;
   final OsmiumEngine engine;
@@ -110,7 +121,68 @@ class DeviceAuxSessionManager extends ChangeNotifier {
   final String Function() getLtoken;
 
   final Map<String, _DeviceAuxEntry> _entries = <String, _DeviceAuxEntry>{};
+  StreamSubscription<dynamic>? _tunnelEventSub;
   bool _disposed = false;
+
+  void _handleTunnelEvent(dynamic event) {
+    final name = event?.toString() ?? '';
+    if (name == 'network_changed') {
+      // D3 safety cutoff: stop all 0.0.0.0 LAN-shared rules on every active device.
+      for (final entry in _entries.values) {
+        entry.videoBacked?.portMapping.stopAllWildcardBindings();
+        entry.headless?.portMapping.stopAllWildcardBindings();
+      }
+      notifyListeners();
+    } else if (name == 'disconnect_all' || name == 'service_timeout') {
+      disconnectAllHeadless();
+    }
+  }
+
+  void disconnectAllHeadless() {
+    for (final entry in _entries.values) {
+      entry.idleTimer?.cancel();
+      entry.headless?.dispose('user_disconnect_all');
+      entry.headless = null;
+      entry.leaseCount = 0;
+    }
+    unawaited(syncForegroundService());
+    notifyListeners();
+  }
+
+  Future<void> syncForegroundService() async {
+    if (!Platform.isAndroid) return;
+    var activeMappings = 0;
+    for (final entry in _entries.values) {
+      activeMappings += entry.headless?.portMapping.activeRuleCount ?? 0;
+    }
+    final activeSessions = activeHeadlessCount;
+    if (activeMappings > 0 || activeSessions > 0) {
+      try {
+        await _tunnelService.invokeMethod<bool>('startOrUpdate', <String, dynamic>{
+          'title': 'Osmium 后台通道运行中',
+          'body': activeMappings > 0
+              ? '活跃端口转发：$activeMappings 条 · 后台会话：$activeSessions'
+              : '正在保持后台文件传输与端口转发连接',
+        });
+      } catch (_) {}
+    } else {
+      try {
+        await _tunnelService.invokeMethod<bool>('stop');
+      } catch (_) {}
+    }
+  }
+
+  static Future<bool> openUrlExternally(String url) async {
+    try {
+      return await _tunnelService.invokeMethod<bool>(
+            'openUrl',
+            <String, dynamic>{'url': url},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static String _norm(String deviceId) =>
       DeviceIdentity.normalizeDeviceId(deviceId);
@@ -589,7 +661,12 @@ class DeviceAuxSessionManager extends ChangeNotifier {
         getTransportRoute: () => engine.getTransportRoute(ownedTransport),
         reliableUnderlyingTransport: route == 4 || useKcp,
       );
-      final portMapping = PortMappingClient(channel: auxChannel)..listen();
+      final peerSupportsUdp =
+          (peerFlags & NativeBindings.kAuthReservedUdpTunnel) != 0;
+      final portMapping = PortMappingClient(
+        channel: auxChannel,
+        peerSupportsUdpTunnel: peerSupportsUdp,
+      )..listen();
       auxChannel.sendFeatureConfig(
         sharedClipboard: false,
         fileTransfer: true,
@@ -679,6 +756,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    unawaited(_tunnelEventSub?.cancel());
     for (final entry in _entries.values) {
       entry.idleTimer?.cancel();
       entry.headless?.dispose('app_shutdown');

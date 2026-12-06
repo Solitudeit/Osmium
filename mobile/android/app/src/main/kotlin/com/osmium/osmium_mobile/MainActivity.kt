@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
     private var surfaceBridge: VideoSurfaceBridge? = null
     private val inputBridge = InputCaptureBridge()
     private var storageBridge: OsmiumStorageBridge? = null
+    private var tunnelBridge: TunnelServiceBridge? = null
     private val avatarExecutor = Executors.newSingleThreadExecutor()
     private var pointerCaptureActive = false
     private var pointerCaptureDesired = false
@@ -159,6 +160,18 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "com.osmium.mobile/shared_files"
         ).setStreamHandler(storage)
+
+        val tunnel = tunnelBridge ?: TunnelServiceBridge(applicationContext).also {
+            tunnelBridge = it
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.osmium.mobile/tunnel_service"
+        ).setMethodCallHandler(tunnel)
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.osmium.mobile/tunnel_events"
+        ).setStreamHandler(tunnel)
 
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,

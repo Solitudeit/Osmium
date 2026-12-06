@@ -13,6 +13,7 @@ import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
 import 'package:osmium_mobile/ui/auth/login_page.dart';
 import 'package:osmium_mobile/ui/auth/qr_scanner_page.dart';
+import 'package:osmium_mobile/ui/shared/device_port_mapping_page.dart';
 import 'package:osmium_mobile/ui/shared/file_transfer_panel.dart';
 import 'package:osmium_mobile/ui/shared/home_widgets.dart';
 import 'package:osmium_mobile/ui/shared/session_launcher.dart';
@@ -704,6 +705,23 @@ class _DevicesTabState extends ConsumerState<DevicesTab> {
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => DeviceFileTransferPage(
+                        deviceId: device.deviceId,
+                        deviceName: device.displayName,
+                        sameAccount: true,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              MiuixArrowPreference(
+                title: '端口转发',
+                startAction: const OsmiumPrefIcon(Icons.alt_route_rounded),
+                onClick: () {
+                  OsmiumHaptics.selection();
+                  _dismissSheet();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DevicePortMappingPage(
                         deviceId: device.deviceId,
                         deviceName: device.displayName,
                         sameAccount: true,

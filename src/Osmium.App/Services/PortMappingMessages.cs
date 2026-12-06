@@ -20,6 +20,7 @@ internal static class PortMappingMessages
         PortMappingError.LocalPortInUse => LocalizationService.GetString("PortMapping_ErrorLocalPortInUse"),
         PortMappingError.LocalListenFailed => LocalizationService.GetString("PortMapping_ErrorLocalListenFailed"),
         PortMappingError.ApprovalTimeout => LocalizationService.GetString("PortMapping_ErrorApprovalTimeout"),
+        PortMappingError.UdpUnsupportedByPeer => LocalizationService.GetString("PortMapping_ErrorUdpUnsupported"),
         _ => LocalizationService.GetString("PortMapping_ErrorMappingUnavailable")
     };
 }

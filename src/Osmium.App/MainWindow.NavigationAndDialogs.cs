@@ -358,6 +358,14 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(typeof(FileTransferPage), deviceId, new SuppressNavigationTransitionInfo());
     }
 
+    internal void NavigateToPortMapping(string deviceId)
+    {
+        _navTransitionStoryboard?.Stop();
+        ContentFrame.Opacity = 1;
+        ContentFrameTranslate.Y = 0;
+        ContentFrame.Navigate(typeof(PortMappingPage), deviceId, new SuppressNavigationTransitionInfo());
+    }
+
     internal void NavigateToPeerFromFileTransfer(string deviceId) =>
         ContentFrame.Navigate(typeof(PeerDevicePage), deviceId, new SuppressNavigationTransitionInfo());
 

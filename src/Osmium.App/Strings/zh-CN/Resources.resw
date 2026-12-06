@@ -1371,4 +1371,13 @@
   <data name="FileTransfer_ConnectingAuxFmt" xml:space="preserve"><value>正在建立到 {0} 的后台文件通道...</value></data>
   <data name="FileTransfer_ConnectedRelayFmt" xml:space="preserve"><value>已通过云中继连接到 {0}（自动限制单文件并发以保证稳定）</value></data>
   <data name="FileTransfer_PeerUpgradeRequired" xml:space="preserve"><value>对端设备版本过低，请将对端 Osmium 升级到最新版本以支持无画面文件传输与 UDP 转发。</value></data>
+  <data name="PortMapping_ErrorUdpUnsupported" xml:space="preserve"><value>对端 Osmium 版本过低，不支持 UDP 端口转发，请将对端升级到最新版本。</value></data>
+  <data name="PortMapping_ConnectingAux" xml:space="preserve"><value>正在建立后台端口转发通道...</value></data>
+  <data name="PortMapping_ReadyHeadless" xml:space="preserve"><value>开启任意规则后将自动建立后台无人值守通道（无需远程画面）</value></data>
+  <data name="PortMapping_Protocol" xml:space="preserve"><value>协议</value></data>
+  <data name="PortMapping_BindAddress" xml:space="preserve"><value>本机监听地址（0.0.0.0 供局域网共享，切网自动停止）</value></data>
+  <data name="PortMapping_OpenScheme" xml:space="preserve"><value>一键打开方式</value></data>
+  <data name="PortMapping_AutoStart" xml:space="preserve"><value>连接后自动启动</value></data>
+  <data name="PortMapping_OpenInBrowser" xml:space="preserve"><value>在浏览器打开</value></data>
+  <data name="PortMapping_WildcardStoppedByNetworkFmt" xml:space="preserve"><value>网络已切换，已自动停止 {0} 条局域网共享 (0.0.0.0) 端口转发规则</value></data>
 </root>

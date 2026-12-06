@@ -356,12 +356,20 @@
             </Grid>
 
 
-            <Button x:Name="FileTransferButton" Click="FileTransfer_Click" HorizontalAlignment="Left">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <SymbolIcon Symbol="Upload" />
-                    <TextBlock x:Name="FileTransferButtonLabel" VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Left">
+                <Button x:Name="FileTransferButton" Click="FileTransfer_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Upload" />
+                        <TextBlock x:Name="FileTransferButtonLabel" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="PortMappingButton" Click="PortMapping_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE839;" FontSize="15" />
+                        <TextBlock x:Name="PortMappingButtonLabel" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
 
             <Border Style="{StaticResource OsmiumCardContainerStyle}" Padding="20,16">
                 <Grid ColumnSpacing="24" RowSpacing="10">

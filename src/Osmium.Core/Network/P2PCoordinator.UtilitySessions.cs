@@ -1104,7 +1104,10 @@ public sealed partial class P2PCoordinator
                 canReceive: () => true,
                 canSend: () => true);
 
-            var portMapping = new PortMappingClient(auxChannel);
+            var portMapping = new PortMappingClient(auxChannel)
+            {
+                PeerSupportsUdpTunnel = (peerReservedFlags & NativeMethods.AuthReservedUdpTunnel) != 0
+            };
 
             OsmiumAuxDataDelegate auxDataDelegate = (ptr, len) =>
             {

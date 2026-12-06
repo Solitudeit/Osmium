@@ -233,7 +233,10 @@ public sealed partial class RemoteSessionWindow : Window
 
         if (_launchArgs.Encrypted)
         {
-            _portMapping = new PortMappingClient(channel);
+            _portMapping = new PortMappingClient(channel)
+            {
+                PeerSupportsUdpTunnel = _launchArgs.PeerSupportsUdpTunnel
+            };
             _fileWorkspace = new FileWorkspace(channel, () => IsDirectTransferRoute,
                 () => _fileTransferEnabled && _hostAllowsFileTransfer &&
                     App.Engine.SettingsService.Settings.FileTransferDirection != FileTransferDirection.ControllerToHostOnly,

@@ -1371,4 +1371,13 @@
   <data name="FileTransfer_ConnectingAuxFmt" xml:space="preserve"><value>Connecting background file channel to {0}...</value></data>
   <data name="FileTransfer_ConnectedRelayFmt" xml:space="preserve"><value>Connected to {0} via Cloud Relay (auto-limited to 1 concurrent file)</value></data>
   <data name="FileTransfer_PeerUpgradeRequired" xml:space="preserve"><value>The remote host is running an older Osmium version. Upgrade it to enable headless file transfer and UDP forwarding.</value></data>
+  <data name="PortMapping_ErrorUdpUnsupported" xml:space="preserve"><value>The remote host is running an older Osmium version that does not support UDP port forwarding. Please upgrade it.</value></data>
+  <data name="PortMapping_ConnectingAux" xml:space="preserve"><value>Connecting background port forwarding channel...</value></data>
+  <data name="PortMapping_ReadyHeadless" xml:space="preserve"><value>Enable any rule to automatically open a background tunnel (no remote screen required)</value></data>
+  <data name="PortMapping_Protocol" xml:space="preserve"><value>Protocol</value></data>
+  <data name="PortMapping_BindAddress" xml:space="preserve"><value>Local bind address (0.0.0.0 shares on LAN; auto-stops on network change)</value></data>
+  <data name="PortMapping_OpenScheme" xml:space="preserve"><value>Quick open scheme</value></data>
+  <data name="PortMapping_AutoStart" xml:space="preserve"><value>Auto-start on connect</value></data>
+  <data name="PortMapping_OpenInBrowser" xml:space="preserve"><value>Open in browser</value></data>
+  <data name="PortMapping_WildcardStoppedByNetworkFmt" xml:space="preserve"><value>Network changed: automatically stopped {0} LAN-shared (0.0.0.0) forwarding rule(s)</value></data>
 </root>
