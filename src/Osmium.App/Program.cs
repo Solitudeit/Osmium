@@ -23,6 +23,12 @@ public static class Program
         private set;
     }
 
+    internal static bool LaunchedMinimized
+    {
+        get;
+        private set;
+    }
+
     [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]
     private static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
 
@@ -65,6 +71,8 @@ public static class Program
 
         LaunchedAtStartup =
             args != null && args.Any(a => string.Equals(a, "--startup", StringComparison.OrdinalIgnoreCase));
+        LaunchedMinimized =
+            args != null && args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
 
         try
         {

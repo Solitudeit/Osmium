@@ -722,13 +722,31 @@ public sealed class OsmiumSettings
     {
         get;
         set;
-    } = false;
+    } = true;
 
     public bool HideToTrayOnMinimize
     {
         get;
         set;
     } = false;
+
+    public bool StartMinimizedToTray
+    {
+        get;
+        set;
+    } = false;
+
+    public bool HasShownCloseToTrayTip
+    {
+        get;
+        set;
+    } = false;
+
+    public string CustomReceivedFilesDirectory
+    {
+        get;
+        set;
+    } = "";
 
     public bool HostNotifyOnConnect
     {
@@ -761,6 +779,30 @@ public sealed class OsmiumSettings
     } = false;
 
     public bool HostAllowFileTransfer
+    {
+        get;
+        set;
+    } = true;
+
+    public bool HostAllowFullDiskBrowse
+    {
+        get;
+        set;
+    } = true;
+
+    public bool HostAllowPortMapping
+    {
+        get;
+        set;
+    } = true;
+
+    public bool HostPortMappingAutoApproveSameAccount
+    {
+        get;
+        set;
+    } = true;
+
+    public bool HostAllowLanPortMapping
     {
         get;
         set;
@@ -800,7 +842,7 @@ public sealed class OsmiumSettings
     {
         get;
         set;
-    } = false;
+    } = true;
 
     public FileTransferDirection FileTransferDirection
     {

@@ -530,6 +530,8 @@ public sealed partial class SettingsPage : Page
         KeepAwakeSwitch.IsOn = s.KeepAwake;
         CloseToTraySwitch.IsOn = s.CloseToTray;
         HideToTrayOnMinimizeSwitch.IsOn = s.HideToTrayOnMinimize;
+        StartMinimizedToTraySwitch.IsOn = s.StartMinimizedToTray;
+        RefreshReceivedFilesDirectoryDisplay();
         SharedClipboardDefaultSwitch.IsOn = s.EnableSharedClipboard;
         SharedClipboardImagesSwitch.IsOn = s.SharedClipboardSyncImages;
         SelectByTag(SharedClipboardMaxSizeCombo, Math.Clamp(s.SharedClipboardMaxSizeMb, 2, 32).ToString());
@@ -575,6 +577,8 @@ public sealed partial class SettingsPage : Page
         RowKeepAwake.Description = LocalizationService.GetString("Set_KeepAwakeDesc");
         RowCloseToTray.Title = LocalizationService.GetString("Set_CloseToTray");
         RowHideToTrayOnMinimize.Title = LocalizationService.GetString("Set_HideToTrayOnMinimize");
+        RowStartMinimizedToTray.Title = LocalizationService.GetString("Set_StartMinimizedToTray");
+        RowStartMinimizedToTray.Description = LocalizationService.GetString("Set_StartMinimizedToTrayDesc");
         RowLaunchOnStartup.Title = LocalizationService.GetString("Set_AutoStart");
         RowLaunchOnStartup.Description = LocalizationService.GetString("Set_AutoStartDesc");
         RowServiceAutoStart.Title = LocalizationService.GetString("Set_ServiceAutoStart");
@@ -591,6 +595,11 @@ public sealed partial class SettingsPage : Page
         RowFileTransferDefault.Title = LocalizationService.GetString("Set_FileTransferDefault");
         RowFileTransferDefault.Description = LocalizationService.GetString("Set_FileTransferDefaultDesc");
         RowFileTransferDirection.Title = LocalizationService.GetString("Set_FileTransferDirection");
+        RowFileTransferReceivedDir.Title = LocalizationService.GetString("Set_FileTransferReceivedDir");
+        OpenReceivedDirBtn.Content = LocalizationService.GetString("Set_OpenFolder");
+        BrowseReceivedDirBtn.Content = LocalizationService.GetString("Set_ChangeFolder");
+        ResetReceivedDirBtn.Content = LocalizationService.GetString("Set_ResetDefault");
+        RefreshReceivedFilesDirectoryDisplay();
         RowFileTransferClearCache.Title = LocalizationService.GetString("Set_FileTransferClearCache");
         RowFileTransferClearCache.Description = LocalizationService.GetString("Set_FileTransferClearCacheDesc");
         ClearTransferCacheBtn.Content = LocalizationService.GetString("Set_ClearCacheBtn");

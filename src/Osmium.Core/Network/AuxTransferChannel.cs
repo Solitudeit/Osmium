@@ -82,15 +82,80 @@ public sealed class AuxTransferChannel : IDisposable
     private const int ChunkRetransmitMs = 130;
     private const int IdleTimeoutMs = 18000;
     internal const int MaxPortPacketBytes = 16 * 1024 + 5;
-    public static string ReceivedFilesDirectory
+
+    public enum ReceivedDirectoryResolution
+    {
+        Default,
+        Custom,
+        FallbackReadOnly
+    }
+
+    private static Func<string?>? s_customReceivedDirProvider;
+    private static bool s_isServiceHostMode;
+
+    public static void ConfigureReceivedFilesDirectory(Func<string?>? customPathProvider, bool isServiceHostMode = false)
+    {
+        s_customReceivedDirProvider = customPathProvider;
+        s_isServiceHostMode = isServiceHostMode;
+    }
+
+    public static string DefaultReceivedFilesDirectory =>
+        Path.Combine(AppContext.BaseDirectory, "Download");
+
+    public static string FallbackReceivedFilesDirectory
     {
         get
         {
+            if (s_isServiceHostMode)
+            {
+                var commonAppData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+                if (!string.IsNullOrWhiteSpace(commonAppData))
+                    return Path.Combine(commonAppData, "Osmium", "Download");
+            }
+
             var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             var parent = string.IsNullOrEmpty(documents)
                 ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
                 : documents;
             return Path.Combine(parent, "OsmiumReceived");
+        }
+    }
+
+    public static (string Path, ReceivedDirectoryResolution Status) ResolveReceivedFilesDirectory(
+        string? customPathOverride = null)
+    {
+        string? custom = customPathOverride ?? s_customReceivedDirProvider?.Invoke();
+        if (!string.IsNullOrWhiteSpace(custom))
+        {
+            string trimmed = custom.Trim();
+            if (TryEnsureWritableDirectory(trimmed))
+                return (trimmed, ReceivedDirectoryResolution.Custom);
+        }
+
+        string installDownload = DefaultReceivedFilesDirectory;
+        if (TryEnsureWritableDirectory(installDownload))
+            return (installDownload, ReceivedDirectoryResolution.Default);
+
+        string fallback = FallbackReceivedFilesDirectory;
+        TryEnsureWritableDirectory(fallback);
+        return (fallback, ReceivedDirectoryResolution.FallbackReadOnly);
+    }
+
+    public static string ReceivedFilesDirectory => ResolveReceivedFilesDirectory().Path;
+
+    private static bool TryEnsureWritableDirectory(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+            string probe = Path.Combine(path, $".osmium-probe-{Environment.ProcessId}-{Guid.NewGuid():N}.tmp");
+            using (File.Create(probe)) { }
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 

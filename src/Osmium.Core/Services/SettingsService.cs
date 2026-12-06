@@ -112,6 +112,17 @@ public sealed class SettingsService
                 Settings.SettingsSchemaVersion = 3;
             }
 
+            if (Settings.SettingsSchemaVersion < 4)
+            {
+                Settings.CloseToTray = true;
+                Settings.EnableFileTransfer = true;
+                Settings.SettingsSchemaVersion = 4;
+            }
+
+            Osmium.Core.Network.AuxTransferChannel.ConfigureReceivedFilesDirectory(
+                () => Settings.CustomReceivedFilesDirectory,
+                _isServiceHostMode);
+
             DeviceIdentity? loadedIdentity = TryLoadEncryptedIdentity(_identityPath, _isServiceHostMode);
             if (loadedIdentity == null && File.Exists(_legacyIdentityPath))
             {

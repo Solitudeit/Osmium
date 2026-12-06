@@ -4,6 +4,10 @@ namespace Osmium.App.Helpers;
 
 internal sealed record TrayMenuSnapshot(
     string OpenLabel,
+    string OpenDownloadLabel,
+    string? ActiveUtilityStatusLabel,
+    bool ShowDisconnectUtility,
+    string DisconnectUtilityLabel,
     string AutoStartLabel,
     bool AutoStartChecked,
     bool ShowDisconnect,
@@ -45,6 +49,7 @@ internal sealed class TrayIconHelper : IDisposable
     private const int IdiApplication = 32512;
 
     private const uint MfString = 0x00000000;
+    private const uint MfGrayed = 0x00000001;
     private const uint MfSeparator = 0x00000800;
     private const uint MfChecked = 0x00000008;
     private const uint MfUnchecked = 0x00000000;
@@ -56,6 +61,8 @@ internal sealed class TrayIconHelper : IDisposable
     private const uint CmdAutoStart = 1002;
     private const uint CmdDisconnect = 1003;
     private const uint CmdExit = 1004;
+    private const uint CmdOpenDownload = 1005;
+    private const uint CmdDisconnectUtility = 1006;
 
     private delegate IntPtr WndProcDelegate(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 
@@ -69,6 +76,8 @@ internal sealed class TrayIconHelper : IDisposable
     private readonly bool _ownsBalloonIcon;
 
     private readonly Action _onRestore;
+    private readonly Action _onOpenDownloadFolder;
+    private readonly Action _onDisconnectUtility;
     private readonly Action _onToggleAutoStart;
     private readonly Action _onDisconnectHost;
     private readonly Action _onExit;
@@ -84,6 +93,8 @@ internal sealed class TrayIconHelper : IDisposable
     public TrayIconHelper(
         string? iconFilePath,
         Action onRestore,
+        Action onOpenDownloadFolder,
+        Action onDisconnectUtility,
         Action onToggleAutoStart,
         Action onDisconnectHost,
         Action onExit,
@@ -91,6 +102,8 @@ internal sealed class TrayIconHelper : IDisposable
         Func<TrayMenuSnapshot> getSnapshot)
     {
         _onRestore = onRestore;
+        _onOpenDownloadFolder = onOpenDownloadFolder;
+        _onDisconnectUtility = onDisconnectUtility;
         _onToggleAutoStart = onToggleAutoStart;
         _onDisconnectHost = onDisconnectHost;
         _onExit = onExit;
@@ -283,6 +296,18 @@ internal sealed class TrayIconHelper : IDisposable
 
             AppendMenu(hMenu, MfString, (UIntPtr)CmdOpen, snap.OpenLabel);
             SetMenuDefaultItem(hMenu, CmdOpen, false);
+            AppendMenu(hMenu, MfString, (UIntPtr)CmdOpenDownload, snap.OpenDownloadLabel);
+
+            if (!string.IsNullOrWhiteSpace(snap.ActiveUtilityStatusLabel))
+            {
+                AppendMenu(hMenu, MfSeparator, UIntPtr.Zero, null);
+                AppendMenu(hMenu, MfString | MfGrayed, UIntPtr.Zero, snap.ActiveUtilityStatusLabel);
+                if (snap.ShowDisconnectUtility)
+                {
+                    AppendMenu(hMenu, MfString, (UIntPtr)CmdDisconnectUtility, snap.DisconnectUtilityLabel);
+                }
+            }
+
             AppendMenu(hMenu, MfSeparator, UIntPtr.Zero, null);
             AppendMenu(hMenu, MfString | (snap.AutoStartChecked ? MfChecked : MfUnchecked),
                 (UIntPtr)CmdAutoStart, snap.AutoStartLabel);
@@ -308,6 +333,12 @@ internal sealed class TrayIconHelper : IDisposable
             {
                 case CmdOpen:
                     _onRestore();
+                    break;
+                case CmdOpenDownload:
+                    _onOpenDownloadFolder();
+                    break;
+                case CmdDisconnectUtility:
+                    _onDisconnectUtility();
                     break;
                 case CmdAutoStart:
                     _onToggleAutoStart();

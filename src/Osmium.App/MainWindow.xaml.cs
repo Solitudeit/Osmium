@@ -89,6 +89,7 @@ public sealed partial class MainWindow : Window
         App.Engine.Coordinator.HostSessionStarted += info =>
             DispatcherQueue.TryEnqueue(() => OnHostSessionStarted(info));
         App.Engine.Coordinator.HostSessionEnded += _ => DispatcherQueue.TryEnqueue(OnHostSessionEnded);
+        App.Engine.Coordinator.UtilitySessionsChanged += OnUtilitySessionsChanged;
         App.Engine.QuickLaunch.AppLaunchedOnHost += args =>
             DispatcherQueue.TryEnqueue(() => OnQuickLaunchAppStartedOnHost(args));
         App.Engine.AccountService.SessionChanged += () => DispatcherQueue.TryEnqueue(() =>
@@ -105,6 +106,7 @@ public sealed partial class MainWindow : Window
         });
         Closed += (_, _) =>
         {
+            App.Engine.Coordinator.UtilitySessionsChanged -= OnUtilitySessionsChanged;
             _remoteLockTimer?.Stop();
             _remoteLockTimer = null;
             ImmersiveWindowHelper.SetCloseAndMinimizeBlocked(this, false);
@@ -487,6 +489,9 @@ public sealed partial class MainWindow : Window
         _trayIcon = new TrayIconHelper(
             iconPath,
             onRestore: () => DispatcherQueue.TryEnqueue(RestoreFromTray),
+            onOpenDownloadFolder: () => DispatcherQueue.TryEnqueue(OpenReceivedFilesDirectoryFromTray),
+            onDisconnectUtility: () =>
+                DispatcherQueue.TryEnqueue(() => _ = Task.Run(() => App.Engine.Coordinator.DisconnectAllUtilitySessions())),
             onToggleAutoStart: () => DispatcherQueue.TryEnqueue(async () =>
             {
                 bool next = !StartupHelper.IsAutoStartEnabled();
@@ -505,11 +510,36 @@ public sealed partial class MainWindow : Window
             getSnapshot: BuildTrayMenuSnapshot);
     }
 
+    private void OpenReceivedFilesDirectoryFromTray()
+    {
+        try
+        {
+            string dir = Osmium.Core.Network.AuxTransferChannel.ReceivedFilesDirectory;
+            Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = dir,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+        }
+    }
+
     private TrayMenuSnapshot BuildTrayMenuSnapshot()
     {
         bool streaming = App.Engine.Coordinator.IsHostStreaming;
+        int utilityCount = App.Engine.Coordinator.ActiveUtilitySessionCount;
+        string? utilityStatus = utilityCount > 0
+            ? LocalizationService.Format("Tray_ActiveUtilityCountFmt", utilityCount)
+            : null;
         return new TrayMenuSnapshot(
             OpenLabel: LocalizationService.GetString("Tray_OpenMain"),
+            OpenDownloadLabel: LocalizationService.GetString("Tray_OpenDownloadFolder"),
+            ActiveUtilityStatusLabel: utilityStatus,
+            ShowDisconnectUtility: utilityCount > 0,
+            DisconnectUtilityLabel: LocalizationService.GetString("Tray_DisconnectAllUtility"),
             AutoStartLabel: LocalizationService.GetString("Tray_AutoStart"),
             AutoStartChecked: StartupHelper.IsAutoStartEnabled(),
             ShowDisconnect: streaming,
@@ -739,6 +769,15 @@ public sealed partial class MainWindow : Window
         _trayIcon?.ShowNotification(title, body);
     }
 
+    private void OnUtilitySessionsChanged()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            SyncTrayIconVisibility();
+            UpdateTrayTooltip();
+        });
+    }
+
     private void OnHostSessionEnded()
     {
         ExitRemoteWindowLockMode();
@@ -757,7 +796,8 @@ public sealed partial class MainWindow : Window
         EnsureTrayIcon();
         var s = App.Engine.SettingsService.Settings;
         bool show = s.CloseToTray || s.HideToTrayOnMinimize || _isHiddenInTray ||
-                    App.Engine.Coordinator.IsHostStreaming;
+                    App.Engine.Coordinator.IsHostStreaming ||
+                    App.Engine.Coordinator.HasActiveUtilitySessions;
         _trayIcon?.SetVisible(show, BuildTrayTooltip());
     }
 

@@ -1742,6 +1742,7 @@ public sealed partial class P2PCoordinator : IDisposable
         _signaling.SessionEstablishedReceived -= OnSignalingSessionEstablished;
         _signaling.ConnectCooldownUpdated -= OnSignalingConnectCooldownUpdated;
         DisconnectAllExtendedDisplays(notifyPeers: true);
+        DisconnectAllUtilitySessions(notifyPeers: true);
         StopHostSession();
     }
 }

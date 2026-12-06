@@ -125,6 +125,15 @@
 
                                 <Border Style="{StaticResource OsmiumHorizontalDividerStyle}" />
 
+                                <controls:SettingsRowCard x:Name="RowStartMinimizedToTray" IsGrouped="True"
+                                                          ShowIcon="False">
+                                    <ToggleSwitch x:Name="StartMinimizedToTraySwitch"
+                                                  Style="{StaticResource OsmiumCompactToggleStyle}"
+                                                  Toggled="SettingSwitch_Toggled" />
+                                </controls:SettingsRowCard>
+
+                                <Border Style="{StaticResource OsmiumHorizontalDividerStyle}" />
+
                                 <controls:SettingsRowCard x:Name="RowLaunchOnStartup" IsGrouped="True" ShowIcon="False">
                                     <ToggleSwitch x:Name="LaunchOnStartupSwitch"
                                                   Style="{StaticResource OsmiumCompactToggleStyle}"
@@ -202,6 +211,23 @@
                                     <ComboBox x:Name="FileTransferDirectionCombo"
                                               Style="{StaticResource OsmiumRowComboBoxStyle}"
                                               SelectionChanged="ClientCombo_Changed" />
+                                </controls:SettingsRowCard>
+
+                                <Border Style="{StaticResource OsmiumHorizontalDividerStyle}" />
+
+                                <controls:SettingsRowCard x:Name="RowFileTransferReceivedDir" IsGrouped="True"
+                                                          ShowIcon="False">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Button x:Name="OpenReceivedDirBtn"
+                                                CornerRadius="6"
+                                                Click="OpenReceivedDirBtn_Click" />
+                                        <Button x:Name="BrowseReceivedDirBtn"
+                                                CornerRadius="6"
+                                                Click="BrowseReceivedDirBtn_Click" />
+                                        <Button x:Name="ResetReceivedDirBtn"
+                                                CornerRadius="6"
+                                                Click="ResetReceivedDirBtn_Click" />
+                                    </StackPanel>
                                 </controls:SettingsRowCard>
 
                                 <Border Style="{StaticResource OsmiumHorizontalDividerStyle}" />

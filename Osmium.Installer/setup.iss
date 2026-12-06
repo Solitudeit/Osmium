@@ -39,7 +39,7 @@ VersionInfoVersion={#AppVersionNum}
 VersionInfoProductVersion={#AppVersionNum}
 VersionInfoDescription={#AppName} Installer
 
-DefaultDirName={localappdata}\Programs\{#AppName}
+DefaultDirName={code:GetDefaultInstallDir}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -98,6 +98,7 @@ chs.DownloadFailedWebView2=无法获取必要组件(Microsoft Edge WebView2运�
 chs.RuntimeExecFailed=必要组件安装程序无法执行。请稍后手动安装环境，主程序将继续安装。
 chs.InstallingDrivers=正在部署虚拟外设与手柄驱动，请稍候...
 chs.InstallingService=正在注册系统辅助服务，请稍候...
+chs.EnablingBootService=正在配置开机无人值守服务，请稍候...
 
 en.DownloadingWebView2=Retrieving prerequisite (Microsoft Edge WebView2 Runtime)...
 en.InstallingWebView2=Deploying prerequisite (Microsoft Edge WebView2 Runtime), please wait...
@@ -107,6 +108,7 @@ en.DownloadFailedWebView2=Unable to retrieve the prerequisite (Microsoft Edge We
 en.RuntimeExecFailed=The prerequisite installer failed to execute. Please install it manually later. The main installation will now continue.
 en.InstallingDrivers=Deploying virtual USB and gamepad drivers, please wait...
 en.InstallingService=Registering Osmium system service, please wait...
+en.EnablingBootService=Configuring unattended boot service, please wait...
 
 chs.TaskDesktopShortcut=创建桌面快捷方式
 en.TaskDesktopShortcut=Create a desktop shortcut
@@ -123,8 +125,11 @@ en.TaskInstallDrivers=Install virtual device and gamepad drivers
 chs.TaskDriversGroup=驱动与组件:
 en.TaskDriversGroup=Drivers and components:
 
-chs.TaskAutoStart=开机自启动
-en.TaskAutoStart=Start Osmium with Windows
+chs.TaskAutoStart=开机自启动（静默隐藏到托盘）
+en.TaskAutoStart=Start Osmium with Windows (minimized to tray)
+
+chs.TaskBootService=启用开机登录前无人值守服务（锁屏/重启未登录也可远程连接）
+en.TaskBootService=Enable pre-login unattended boot service (connect from lock screen)
 
 chs.TaskOtherGroup=其他:
 en.TaskOtherGroup=Other:
@@ -139,7 +144,12 @@ en.LaunchOsmium=Launch {#AppName}
 Name: "desktopicon";    Description: "{cm:TaskDesktopShortcut}";       GroupDescription: "{cm:TaskShortcutsGroup}"
 Name: "startmenu";      Description: "{cm:TaskStartMenuShortcut}";   GroupDescription: "{cm:TaskShortcutsGroup}"
 Name: "installdrivers"; Description: "{cm:TaskInstallDrivers}"; GroupDescription: "{cm:TaskDriversGroup}"
-Name: "autostart";      Description: "{cm:TaskAutoStart}";             GroupDescription: "{cm:TaskOtherGroup}"; Flags: unchecked
+Name: "autostart";      Description: "{cm:TaskAutoStart}";             GroupDescription: "{cm:TaskOtherGroup}"
+Name: "bootservice";    Description: "{cm:TaskBootService}";           GroupDescription: "{cm:TaskOtherGroup}"
+
+[Dirs]
+; Preserved across upgrades and uninstall so received files are never deleted.
+Name: "{app}\Download"
 
 [Files]
 Source: "{#SrcDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -157,6 +167,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
 
 [Run]
 Filename: "{app}\{#AppExe}"; Parameters: "--install-service"; StatusMsg: "{cm:InstallingService}"; Flags: runhidden waituntilterminated
+Filename: "{app}\{#AppExe}"; Parameters: "--enable-boot-service --data-dir ""{localappdata}\{#AppName}"""; StatusMsg: "{cm:EnablingBootService}"; Flags: runhidden waituntilterminated; Tasks: bootservice
 Filename: "{app}\{#AppExe}"; Parameters: "--install-drivers"; StatusMsg: "{cm:InstallingDrivers}"; Flags: runhidden waituntilterminated; Tasks: installdrivers
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchOsmium}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
@@ -181,10 +192,93 @@ Type: dirifempty;     Name: "{app}"
 
 [Code]
 
+const
+  DRIVE_FIXED = 3;
+
+function GetLogicalDrives: DWORD;
+  external 'GetLogicalDrives@kernel32.dll stdcall';
+function GetDriveTypeW(lpRootPathName: string): UINT;
+  external 'GetDriveTypeW@kernel32.dll stdcall';
+
 var
   GDesktopIconExists: Boolean;
   GAutoStartTaskInitialized: Boolean;
   DownloadPage: TDownloadWizardPage;
+
+function IsUpgradeInstall: Boolean;
+var
+  UninstallKey: string;
+begin
+  UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1';
+  Result := RegKeyExists(HKLM, UninstallKey) or RegKeyExists(HKCU, UninstallKey);
+end;
+
+function CanUseNonSystemDrive(DriveRoot: string): Boolean;
+var
+  FreeMB, TotalMB: Cardinal;
+  ProbeDir, ProbeFile: string;
+begin
+  Result := False;
+  if GetDriveTypeW(DriveRoot) <> DRIVE_FIXED then Exit;
+  if not GetSpaceOnDisk(DriveRoot, True, FreeMB, TotalMB) then Exit;
+  if FreeMB < 512 then Exit;
+
+  // Verify the drive root is writable (skips read-only recovery/reserved partitions).
+  ProbeDir := DriveRoot + '{#AppName}';
+  if DirExists(ProbeDir) then
+  begin
+    ProbeFile := ProbeDir + '\.osmium_write_probe.tmp';
+    if SaveStringToFile(ProbeFile, 'ok', False) then
+    begin
+      DeleteFile(ProbeFile);
+      Result := True;
+    end;
+    Exit;
+  end;
+
+  if ForceDirectories(ProbeDir) then
+  begin
+    ProbeFile := ProbeDir + '\.osmium_write_probe.tmp';
+    if SaveStringToFile(ProbeFile, 'ok', False) then
+    begin
+      DeleteFile(ProbeFile);
+      Result := True;
+    end;
+    RemoveDir(ProbeDir);
+  end;
+end;
+
+function GetDefaultInstallDir(Param: string): string;
+var
+  DriveMask: DWORD;
+  SysDrive: Char;
+  WinDir, DriveRoot: string;
+  Idx: Integer;
+  DriveLetter: Char;
+begin
+  Result := ExpandConstant('{localappdata}\Programs\{#AppName}');
+  WinDir := Uppercase(ExpandConstant('{win}'));
+  if Length(WinDir) >= 1 then
+    SysDrive := WinDir[1]
+  else
+    SysDrive := 'C';
+
+  DriveMask := GetLogicalDrives;
+  for Idx := 3 to 25 do // 'D'..'Z'
+  begin
+    if (DriveMask and (1 shl Idx)) <> 0 then
+    begin
+      DriveLetter := Chr(Ord('A') + Idx);
+      if DriveLetter = SysDrive then Continue;
+      DriveRoot := DriveLetter + ':\';
+      if CanUseNonSystemDrive(DriveRoot) then
+      begin
+        Result := DriveRoot + '{#AppName}';
+        Exit;
+      end;
+    end;
+  end;
+end;
 
 function GetWindowsArchitectureName: string;
 begin
@@ -407,6 +501,8 @@ procedure CurPageChanged(CurPageID: Integer);
 var
   I: Integer;
   Arg: string;
+  Upgrade: Boolean;
+  BootVal: Cardinal;
 begin
   if (CurPageID <> wpSelectTasks) or GAutoStartTaskInitialized then Exit;
   GAutoStartTaskInitialized := True;
@@ -418,10 +514,27 @@ begin
        (Pos('/LOADINF=', Arg) = 1) then Exit;
   end;
 
-  if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}') then
-    WizardSelectTasks('autostart')
+  Upgrade := IsUpgradeInstall;
+  if Upgrade then
+  begin
+    if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}') then
+      WizardSelectTasks('autostart')
+    else
+      WizardSelectTasks('!autostart');
+
+    if RegQueryDWordValue(HKLM, 'SOFTWARE\Osmium\ServiceAutoStart', 'Enabled', BootVal) and (BootVal <> 0) then
+      WizardSelectTasks('bootservice')
+    else if GetPreviousData('bootservice', '') = '0' then
+      WizardSelectTasks('!bootservice')
+    else
+      WizardSelectTasks('bootservice');
+  end
   else
-    WizardSelectTasks('!autostart');
+  begin
+    // Clean install: default both autostart and unattended pre-login boot service to checked.
+    WizardSelectTasks('autostart');
+    WizardSelectTasks('bootservice');
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -441,6 +554,16 @@ begin
     SetPreviousData(PreviousDataKey, 'desktopicon', '1')
   else
     SetPreviousData(PreviousDataKey, 'desktopicon', '0');
+
+  if IsTaskSelected('autostart') then
+    SetPreviousData(PreviousDataKey, 'autostart', '1')
+  else
+    SetPreviousData(PreviousDataKey, 'autostart', '0');
+
+  if IsTaskSelected('bootservice') then
+    SetPreviousData(PreviousDataKey, 'bootservice', '1')
+  else
+    SetPreviousData(PreviousDataKey, 'bootservice', '0');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

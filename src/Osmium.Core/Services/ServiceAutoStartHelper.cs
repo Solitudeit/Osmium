@@ -196,7 +196,10 @@ public static partial class ServiceAutoStartHelper
             string profileDir = GetDefaultServiceProfileDirectory();
             Directory.CreateDirectory(profileDir);
 
-            ApplyRestrictedDirectoryAcl(profileDir, ownerSid);
+            string? effectiveOwnerSid = !string.IsNullOrWhiteSpace(ownerSid)
+                ? ownerSid
+                : GetCurrentUserSidString();
+            ApplyRestrictedDirectoryAcl(profileDir, effectiveOwnerSid);
 
             if (!string.IsNullOrWhiteSpace(sourceDataDir) && Directory.Exists(sourceDataDir))
             {

@@ -24,9 +24,19 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (!App.Engine.SettingsService.Settings.CloseToTray) return;
+        var settings = App.Engine.SettingsService.Settings;
+        if (!settings.CloseToTray) return;
         args.Cancel = true;
         HideToTray();
+
+        if (!settings.HasShownCloseToTrayTip)
+        {
+            settings.HasShownCloseToTrayTip = true;
+            App.Engine.SettingsService.SaveSettings();
+            _trayIcon?.ShowNotification(
+                LocalizationService.GetString("Tray_CloseToTrayTipTitle"),
+                LocalizationService.GetString("Tray_CloseToTrayTipBody"));
+        }
     }
 
     private void MainWindow_AppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)

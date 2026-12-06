@@ -516,9 +516,11 @@ public sealed partial class SettingsPage : Page
         s.BackgroundGamepad = BackgroundGamepadSwitch.IsOn;
         s.KeepAwake = KeepAwakeSwitch.IsOn;
         bool trayChanged = s.CloseToTray != CloseToTraySwitch.IsOn ||
-                           s.HideToTrayOnMinimize != HideToTrayOnMinimizeSwitch.IsOn;
+                           s.HideToTrayOnMinimize != HideToTrayOnMinimizeSwitch.IsOn ||
+                           s.StartMinimizedToTray != StartMinimizedToTraySwitch.IsOn;
         s.CloseToTray = CloseToTraySwitch.IsOn;
         s.HideToTrayOnMinimize = HideToTrayOnMinimizeSwitch.IsOn;
+        s.StartMinimizedToTray = StartMinimizedToTraySwitch.IsOn;
         s.EnableSharedClipboard = SharedClipboardDefaultSwitch.IsOn;
         s.SharedClipboardSyncImages = SharedClipboardImagesSwitch.IsOn;
         s.EnableFileTransfer = FileTransferDefaultSwitch.IsOn;
@@ -655,6 +657,82 @@ public sealed partial class SettingsPage : Page
             };
             await errDlg.ShowAsync();
         }
+    }
+
+    private void RefreshReceivedFilesDirectoryDisplay()
+    {
+        if (RowFileTransferReceivedDir == null) return;
+        var s = App.Engine.SettingsService.Settings;
+        var (resolvedPath, status) = AuxTransferChannel.ResolveReceivedFilesDirectory();
+        bool customFallback = status != AuxTransferChannel.ReceivedDirectoryResolution.Custom &&
+                              !string.IsNullOrWhiteSpace(s.CustomReceivedFilesDirectory);
+        bool defaultFallback = status == AuxTransferChannel.ReceivedDirectoryResolution.FallbackReadOnly;
+        if (customFallback || defaultFallback)
+        {
+            string attempted = !string.IsNullOrWhiteSpace(s.CustomReceivedFilesDirectory)
+                ? s.CustomReceivedFilesDirectory.Trim()
+                : AuxTransferChannel.DefaultReceivedFilesDirectory;
+            RowFileTransferReceivedDir.Description = LocalizationService.Format(
+                "Set_FileTransferReceivedDirFallbackFmt",
+                resolvedPath,
+                attempted);
+        }
+        else
+        {
+            RowFileTransferReceivedDir.Description = resolvedPath;
+        }
+
+        if (ResetReceivedDirBtn != null)
+        {
+            ResetReceivedDirBtn.IsEnabled = !string.IsNullOrWhiteSpace(s.CustomReceivedFilesDirectory);
+        }
+    }
+
+    private void OpenReceivedDirBtn_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var (resolvedPath, _) = AuxTransferChannel.ResolveReceivedFilesDirectory();
+            Directory.CreateDirectory(resolvedPath);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{resolvedPath}\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            App.Engine.Logging.Warn($"Failed to open received files directory: {ex.Message}");
+        }
+    }
+
+    private async void BrowseReceivedDirBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.MainWindowInstance is not { } window) return;
+        try
+        {
+            var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(window.AppWindow.Id);
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder == null || string.IsNullOrWhiteSpace(folder.Path)) return;
+
+            var s = App.Engine.SettingsService.Settings;
+            s.CustomReceivedFilesDirectory = folder.Path.Trim();
+            App.Engine.SettingsService.SaveSettings();
+            RefreshReceivedFilesDirectoryDisplay();
+        }
+        catch (Exception ex)
+        {
+            App.Engine.Logging.Warn($"Failed to pick received files directory: {ex.Message}");
+        }
+    }
+
+    private void ResetReceivedDirBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var s = App.Engine.SettingsService.Settings;
+        s.CustomReceivedFilesDirectory = string.Empty;
+        App.Engine.SettingsService.SaveSettings();
+        RefreshReceivedFilesDirectoryDisplay();
     }
 
     private async void ClearTransferCacheBtn_Click(object sender, RoutedEventArgs e)

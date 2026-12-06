@@ -1356,4 +1356,16 @@
   <data name="Gamepad_LabelX" xml:space="preserve"><value>X</value></data>
   <data name="Gamepad_LabelY" xml:space="preserve"><value>Y</value></data>
   <data name="Shell_TerminalLabel" xml:space="preserve"><value>远程终端</value></data>
+  <data name="Tray_OpenDownloadFolder" xml:space="preserve"><value>打开下载目录</value></data>
+  <data name="Tray_ActiveUtilityCountFmt" xml:space="preserve"><value>活跃后台通道：{0}</value></data>
+  <data name="Tray_DisconnectAllUtility" xml:space="preserve"><value>断开所有后台通道</value></data>
+  <data name="Tray_CloseToTrayTipTitle" xml:space="preserve"><value>Osmium 已最小化到托盘</value></data>
+  <data name="Tray_CloseToTrayTipBody" xml:space="preserve"><value>程序仍在后台运行以支持无人值守远程连接、文件传输和端口转发，可在托盘图标右键退出。</value></data>
+  <data name="Set_StartMinimizedToTray" xml:space="preserve"><value>启动时最小化到托盘</value></data>
+  <data name="Set_StartMinimizedToTrayDesc" xml:space="preserve"><value>启动 Osmium 后直接隐藏到系统托盘后台运行，不弹出主窗口。</value></data>
+  <data name="Set_FileTransferReceivedDir" xml:space="preserve"><value>文件接收保存目录</value></data>
+  <data name="Set_FileTransferReceivedDirFallbackFmt" xml:space="preserve"><value>{0}（自定义目录 {1} 不可写，已自动回退）</value></data>
+  <data name="Set_OpenFolder" xml:space="preserve"><value>打开目录</value></data>
+  <data name="Set_ChangeFolder" xml:space="preserve"><value>更改...</value></data>
+  <data name="Set_ResetDefault" xml:space="preserve"><value>恢复默认</value></data>
 </root>

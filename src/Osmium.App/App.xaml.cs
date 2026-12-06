@@ -151,7 +151,9 @@ public partial class App : Application
         };
 
         var s = Engine.SettingsService.Settings;
-        if (Program.LaunchedAtStartup && (s.CloseToTray || s.HideToTrayOnMinimize))
+        if (Program.LaunchedMinimized ||
+            s.StartMinimizedToTray ||
+            (Program.LaunchedAtStartup && (s.CloseToTray || s.HideToTrayOnMinimize)))
         {
             MainWindowInstance.HideToTray();
         }

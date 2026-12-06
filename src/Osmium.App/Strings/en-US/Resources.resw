@@ -1356,4 +1356,16 @@
   <data name="Gamepad_LabelX" xml:space="preserve"><value>X</value></data>
   <data name="Gamepad_LabelY" xml:space="preserve"><value>Y</value></data>
   <data name="Shell_TerminalLabel" xml:space="preserve"><value>Remote terminal</value></data>
+  <data name="Tray_OpenDownloadFolder" xml:space="preserve"><value>Open Download Folder</value></data>
+  <data name="Tray_ActiveUtilityCountFmt" xml:space="preserve"><value>Active background tunnels: {0}</value></data>
+  <data name="Tray_DisconnectAllUtility" xml:space="preserve"><value>Disconnect All Background Tunnels</value></data>
+  <data name="Tray_CloseToTrayTipTitle" xml:space="preserve"><value>Osmium is running in the tray</value></data>
+  <data name="Tray_CloseToTrayTipBody" xml:space="preserve"><value>Osmium stays in the background for unattended remote access, file transfer, and port forwarding. Right-click the tray icon to exit.</value></data>
+  <data name="Set_StartMinimizedToTray" xml:space="preserve"><value>Start minimized to tray</value></data>
+  <data name="Set_StartMinimizedToTrayDesc" xml:space="preserve"><value>Hide the main window directly to the system tray when Osmium starts.</value></data>
+  <data name="Set_FileTransferReceivedDir" xml:space="preserve"><value>Received files folder</value></data>
+  <data name="Set_FileTransferReceivedDirFallbackFmt" xml:space="preserve"><value>{0} (fallback: configured path {1} is not writable)</value></data>
+  <data name="Set_OpenFolder" xml:space="preserve"><value>Open Folder</value></data>
+  <data name="Set_ChangeFolder" xml:space="preserve"><value>Change...</value></data>
+  <data name="Set_ResetDefault" xml:space="preserve"><value>Reset Default</value></data>
 </root>
