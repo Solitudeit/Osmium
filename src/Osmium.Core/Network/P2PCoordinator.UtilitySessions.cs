@@ -203,7 +203,6 @@ public sealed partial class P2PCoordinator
                 _auxHandle = handle;
             }
 
-            auxChannel.NotifyHostFileTransferPolicy(settings.HostAllowFileTransfer);
             return true;
         }
 
@@ -433,7 +432,7 @@ public sealed partial class P2PCoordinator
             }
 
             _signaling.ConnectAuthReceived += OnAuth;
-            _signaling.BridgeReadyReceived += OnBridgeReady;
+            _signaling.BridgeReady += OnBridgeReady;
             _signaling.RelayFallbackReceived += OnRelayFallback;
 
             try
@@ -742,7 +741,7 @@ public sealed partial class P2PCoordinator
             {
                 if (aesKey != null) CryptographicOperations.ZeroMemory(aesKey);
                 _signaling.ConnectAuthReceived -= OnAuth;
-                _signaling.BridgeReadyReceived -= OnBridgeReady;
+                _signaling.BridgeReady -= OnBridgeReady;
                 _signaling.RelayFallbackReceived -= OnRelayFallback;
                 if (!handedOff)
                 {
@@ -773,7 +772,7 @@ public sealed partial class P2PCoordinator
             return (false, "Invalid target device ID", null);
         }
 
-        if (!_signaling.IsConnected)
+        if (_signaling.State != SignalingConnectionState.Connected)
         {
             return (false, "Not connected to signaling server", null);
         }
@@ -825,8 +824,8 @@ public sealed partial class P2PCoordinator
         }
 
         _signaling.ConnectChallengeReceived += OnChallenge;
-        _signaling.ConnectRejectReceived += OnReject;
-        _signaling.BridgeReadyReceived += OnBridgeReady;
+        _signaling.ConnectRejected += OnReject;
+        _signaling.BridgeReady += OnBridgeReady;
         _signaling.RelayFallbackReceived += OnRelayFallback;
 
         IntPtr transport = IntPtr.Zero;
@@ -1221,8 +1220,8 @@ public sealed partial class P2PCoordinator
             if (aesKey != null) CryptographicOperations.ZeroMemory(aesKey);
             if (authTag != null) CryptographicOperations.ZeroMemory(authTag);
             _signaling.ConnectChallengeReceived -= OnChallenge;
-            _signaling.ConnectRejectReceived -= OnReject;
-            _signaling.BridgeReadyReceived -= OnBridgeReady;
+            _signaling.ConnectRejected -= OnReject;
+            _signaling.BridgeReady -= OnBridgeReady;
             _signaling.RelayFallbackReceived -= OnRelayFallback;
             if (!handedOff)
             {

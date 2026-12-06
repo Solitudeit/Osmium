@@ -4,7 +4,6 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
@@ -342,7 +341,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
     required String? accessCode,
     required bool sameAccountConnect,
   }) async {
-    if (!signaling.isConnected) {
+    if (signaling.state != SignalingConnectionState.connected) {
       return (ok: false, error: 'Signaling server is offline', session: null);
     }
     if (!engine.isAvailable) {
@@ -497,9 +496,9 @@ class DeviceAuxSessionManager extends ChangeNotifier {
       bridgeReached = true;
 
       engine.setTransportPunchHint(
-        transport,
-        bridge.punchDelayMs,
-        bridge.samePublicNetwork,
+        transport: transport,
+        punchDelayMs: bridge.punchDelayMs,
+        samePublicNetwork: bridge.samePublicNetwork,
       );
       engine.configureTransportCrypto(
         transport: transport,
@@ -545,6 +544,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
           } catch (_) {}
         }
         if (token.isEmpty || transport == null) return false;
+        final activeTransport = transport;
         final baseUri = Uri.parse(
           SignalingClient.normalizeServerUrl(signaling.serverUrl),
         );
@@ -564,22 +564,22 @@ class DeviceAuxSessionManager extends ChangeNotifier {
           relayWs = await WebSocket.connect(uri.toString())
               .timeout(const Duration(seconds: 10));
           engine.enableRelay(
-            transport: transport!,
+            transport: activeTransport,
             sessionToken16: sessionToken,
             label: 'aux-relay',
           );
           relayWs!.listen((data) {
-            if (data is List<int> && transport != null) {
-              engine.pushRelayBatch(transport!, Uint8List.fromList(data));
+            if (data is List<int>) {
+              engine.pushRelayBatch(activeTransport, Uint8List.fromList(data));
             }
           });
           relayPumpTimer?.cancel();
           relayPumpTimer = Timer.periodic(const Duration(milliseconds: 5), (_) {
-            if (transport == null || relayWs == null || relayWs!.readyState != WebSocket.open) {
+            if (relayWs == null || relayWs!.readyState != WebSocket.open) {
               return;
             }
             for (var i = 0; i < 16; i++) {
-              final pkt = engine.pollRelayOutgoing(transport!);
+              final pkt = engine.pollRelayOutgoing(activeTransport);
               if (pkt == null) break;
               final framed = Uint8List(2 + pkt.length);
               ByteData.sublistView(framed).setUint16(0, pkt.length, Endian.little);

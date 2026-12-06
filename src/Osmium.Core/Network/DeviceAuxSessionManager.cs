@@ -212,7 +212,7 @@ public sealed class DeviceAuxSessionManager : IDisposable
 
     private void HookHeadlessEnded(string key, DeviceEntry entry, ClientAuxSessionHandle handle)
     {
-        handle.Ended += _ =>
+        handle.Ended += _reason =>
         {
             _ = Task.Run(async () =>
             {

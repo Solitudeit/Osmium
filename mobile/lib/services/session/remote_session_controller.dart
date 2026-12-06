@@ -19,6 +19,7 @@ import 'package:osmium_mobile/core/models/host_status.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/models/port_mapping_rule.dart';
 import 'package:osmium_mobile/core/models/remote_session_profile.dart';
+import 'package:osmium_mobile/services/engine/native_bindings.dart';
 import 'package:osmium_mobile/services/engine/osmium_engine.dart';
 import 'package:osmium_mobile/services/engine/platform_bridge.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
@@ -372,7 +373,7 @@ class RemoteSessionController extends ChangeNotifier {
   PortMappingClient? _portMapping;
   AuxTransferChannel? get auxChannel => _auxChannel;
   PortMappingClient? get portMapping => _portMapping;
-  bool _peerSupportsUdpTunnel = false;
+  final bool _peerSupportsUdpTunnel = true;
   bool get peerSupportsUdpTunnel => _peerSupportsUdpTunnel;
   StreamSubscription<NativeInputEvent>? _nativeInputSub;
   StreamSubscription<(String, String)>? _sessionEndSub;

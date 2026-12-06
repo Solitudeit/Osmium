@@ -358,7 +358,7 @@ class _FileTransferContentState extends State<FileTransferContent> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _roots.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (context, idx) {
                 final root = _roots[idx];
                 final target = root.id == 'download' ? '' : root.path;
@@ -716,7 +716,9 @@ class _SessionFileTransferPanelState extends State<SessionFileTransferPanel>
     final isLandscape = size.width > size.height;
     final panelWidth = math.min(size.width * 0.62, 420.0);
     final portraitHeight = math.min(size.height * 0.72, 560.0);
-    final railExtent = SessionRail.thickness +
+    final railExtent = (isLandscape
+            ? SessionRail.landscapeWidth
+            : SessionRail.portraitHeight) +
         (isLandscape ? pad.right : pad.bottom);
 
     return AnimatedBuilder(
