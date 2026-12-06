@@ -80,6 +80,14 @@ jobs:
           echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
           echo "::notice::Osmium commit: ${sha} (${short_sha}), version: v${version}, target: ${INPUT_ARCH}"
 
+      - name: Run native C++ protocol self-tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++20 -Wall -Wextra -Werror -Inative/osmium-engine/include native/osmium-engine/tests/AuxUdpProtocolSelfTest.cpp -o /tmp/AuxUdpProtocolSelfTest
+          /tmp/AuxUdpProtocolSelfTest
+          echo "AuxUdpProtocolSelfTest passed"
+
   build-native:
     name: Build OsmiumEngine
     needs: prepare
@@ -222,6 +230,11 @@ jobs:
       - name: Build Osmium.App
         shell: pwsh
         run: dotnet build src\Osmium.App\Osmium.App.csproj -c $env:BUILD_CONFIGURATION /p:Platform="$($env:TARGET_PLATFORM)" /p:RuntimeIdentifier="$($env:TARGET_RID)"
+
+      - name: Run Osmium.Core regression tests
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: dotnet test tests\Osmium.Core.Tests\Osmium.Core.Tests.csproj -c $env:BUILD_CONFIGURATION /p:Platform=x64 --verbosity normal
 
       - name: Locate and verify build output directory
         id: locate

@@ -94,6 +94,10 @@ jobs:
         working-directory: mobile
         run: flutter analyze --no-pub
 
+      - name: Run Flutter regression tests
+        working-directory: mobile
+        run: flutter test --no-pub
+
 
   build-android:
     name: Build Android

@@ -28,5 +28,3 @@ app.*.map.json
 .widget_preview/
 /doc/
 /agent.md
-
-/test/
