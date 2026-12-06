@@ -32,9 +32,9 @@ class OsmiumTunnelService : Service() {
     companion object {
         const val CHANNEL_ID = "osmium_utility_tunnel"
         const val NOTIFICATION_ID = 4201
-        const val ACTION_START_OR_UPDATE = "com.osmium.osmium_mobile.TUNNEL_START"
-        const val ACTION_STOP = "com.osmium.osmium_mobile.TUNNEL_STOP"
-        const val ACTION_DISCONNECT_ALL = "com.osmium.osmium_mobile.TUNNEL_DISCONNECT_ALL"
+        const val ACTION_START_OR_UPDATE = "com.solitudeit.osmium_plus.TUNNEL_START"
+        const val ACTION_STOP = "com.solitudeit.osmium_plus.TUNNEL_STOP"
+        const val ACTION_DISCONNECT_ALL = "com.solitudeit.osmium_plus.TUNNEL_DISCONNECT_ALL"
         const val EXTRA_TITLE = "title"
         const val EXTRA_BODY = "body"
 
@@ -97,7 +97,7 @@ class OsmiumTunnelService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Osmium 后台通道运行中"
+                val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Osmium Plus 后台通道运行中"
                 val body = intent?.getStringExtra(EXTRA_BODY) ?: "正在保持文件传输与端口转发连接"
                 val notification = buildNotification(title, body)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -143,7 +143,7 @@ class OsmiumTunnelService : Service() {
             if (existing == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "Osmium 后台传输与端口转发",
+                    "Osmium Plus 后台传输与端口转发",
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
                     description = "保持后台文件传输与端口转发隧道连接"
@@ -233,7 +233,7 @@ class TunnelServiceBridge(private val context: Context) :
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "startOrUpdate" -> {
-                val title = call.argument<String>("title") ?: "Osmium 后台通道运行中"
+                val title = call.argument<String>("title") ?: "Osmium Plus 后台通道运行中"
                 val body = call.argument<String>("body") ?: "正在保持文件传输与端口转发连接"
                 try {
                     OsmiumTunnelService.startOrUpdate(context, title, body)

@@ -12,7 +12,7 @@
   #define Install64Arch "x64compatible"
   #define OutputArchSuffix ""
 #endif
-#define AppName       "Osmium"
+#define AppName       "Osmium Plus"
 #define AppVersion    "1.3.0.0"
 #define AppVersionNum "1.3.0.0"
 #define AppPublisher  "Osmium"
@@ -54,7 +54,7 @@ MinVersion=6.1sp1
 SetupLogging=yes
 
 OutputDir={#OutDir}
-OutputBaseFilename={#AppName}_Setup_v{#AppVersion}{#OutputArchSuffix}
+OutputBaseFilename=OsmiumPlus_Setup_v{#AppVersion}{#OutputArchSuffix}
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes

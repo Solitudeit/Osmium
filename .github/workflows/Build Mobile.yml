@@ -245,7 +245,7 @@ jobs:
           stage_dir="mobile-artifacts"
           mkdir -p "${stage_dir}"
 
-          artifact_name="Osmium-Mobile-Android-v${version}-${short_sha}"
+          artifact_name="Osmium-Plus-Mobile-Android-v${version}-${short_sha}"
           apksigner="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools/${ANDROID_BUILD_TOOLS}/apksigner"
           verify_apk() {
             "$apksigner" verify --print-certs "$1" >/dev/null
@@ -262,12 +262,12 @@ jobs:
               verify_apk "$apk_src" "$abi"
               actual=$(unzip -Z1 "$apk_src" | awk -F/ '/^lib\/[^/]+\/libapp\.so$/ {print $2}')
               test "$actual" = "$abi"
-              cp "$apk_src" "$stage_dir/Osmium-Mobile-v${version}-${short_sha}-$abi-test.apk"
+              cp "$apk_src" "$stage_dir/Osmium-Plus-Mobile-v${version}-${short_sha}-$abi-test.apk"
             done
           else
             apk_src="$apk_dir/app-release.apk"
             for abi in arm64-v8a x86_64; do verify_apk "$apk_src" "$abi"; done
-            apk_name="Osmium-Mobile-v${version}-${short_sha}.apk"
+            apk_name="Osmium-Plus-Mobile-v${version}-${short_sha}.apk"
             cp "$apk_src" "$stage_dir/$apk_name"
           fi
 
@@ -277,7 +277,7 @@ jobs:
               echo "::error::Expected AAB not found: ${aab_src}"
               exit 1
             fi
-            aab_name="Osmium-Mobile-v${version}-${short_sha}.aab"
+            aab_name="Osmium-Plus-Mobile-v${version}-${short_sha}.aab"
             cp "${aab_src}" "${stage_dir}/${aab_name}"
           fi
 

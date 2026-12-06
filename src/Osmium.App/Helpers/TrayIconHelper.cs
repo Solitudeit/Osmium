@@ -190,7 +190,7 @@ internal sealed class TrayIconHelper : IDisposable
 
         var nid = CreateBaseNotifyIconData();
         nid.uFlags = NifInfo;
-        nid.szInfoTitle = TruncateString(title, 63, "Osmium");
+        nid.szInfoTitle = TruncateString(title, 63, "Osmium Plus");
         nid.szInfo = TruncateString(message, 255, string.Empty);
         nid.dwInfoFlags = _hBalloonIcon != IntPtr.Zero ? (NiifUser | NiifLargeIcon) : NiifInfo;
         nid.hBalloonIcon = _hBalloonIcon;
@@ -234,7 +234,7 @@ internal sealed class TrayIconHelper : IDisposable
 
     private static string TruncateTip(string tip)
     {
-        if (string.IsNullOrWhiteSpace(tip)) return "Osmium";
+        if (string.IsNullOrWhiteSpace(tip)) return "Osmium Plus";
         return tip.Length <= 127 ? tip : tip[..127];
     }
 

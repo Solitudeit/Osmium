@@ -10,7 +10,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => 'Osmium';
+  String get appTitle => 'Osmium Plus';
 
   @override
   String get tabDevices => '设备';

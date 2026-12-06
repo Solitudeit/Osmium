@@ -553,7 +553,7 @@ public sealed partial class MainWindow : Window
     {
         if (!App.Engine.Coordinator.IsHostStreaming)
         {
-            return "Osmium";
+            return "Osmium Plus";
         }
 
         var info = App.Engine.Coordinator.ActiveHostSessionInfo;
@@ -573,7 +573,7 @@ public sealed partial class MainWindow : Window
                 : (string.IsNullOrWhiteSpace(info.HostDisplayName)
                     ? App.Engine.AccountService.GetEffectiveLocalDeviceName()
                     : info.HostDisplayName);
-            return $"Osmium - {LocalizationService.Format("Session_WhoControllingWhomFmt", who, whom)}";
+            return $"Osmium Plus - {LocalizationService.Format("Session_WhoControllingWhomFmt", who, whom)}";
         }
 
         return LocalizationService.GetString("Tray_TooltipControlling");

@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Osmium';
+  String get appTitle => 'Osmium Plus';
 
   @override
   String get tabDevices => 'Devices';

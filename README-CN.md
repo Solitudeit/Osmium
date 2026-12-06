@@ -1,6 +1,6 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/OsmiumRemote/Osmium/master/assets/osmium_logo.svg" alt="Osmium Logo" width="128" />
-  <h1><a href="https://github.com/OsmiumRemote/Osmium">Osmium</a></h1>
+  <h1><a href="https://github.com/Solitudeit/Osmium">Osmium Plus</a></h1>
 </div>
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Android%20%7C%20Web-brightgreen)

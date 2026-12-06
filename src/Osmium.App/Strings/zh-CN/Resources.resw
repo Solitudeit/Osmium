@@ -1324,7 +1324,7 @@
   <data name="Announcement_CloseCountdownFmt" xml:space="preserve"><value>关闭（{0}秒）</value></data>
   <data name="Announcement_Acknowledge" xml:space="preserve"><value>我知道了</value></data>
   <data name="About_ProductFamily" xml:space="preserve"><value>OsmiumRemote</value></data>
-  <data name="App_Name" xml:space="preserve"><value>Osmium</value></data>
+  <data name="App_Name" xml:space="preserve"><value>Osmium Plus</value></data>
   <data name="About_OsmiumRepository" xml:space="preserve"><value>OsmiumRemote/Osmium</value></data>
   <data name="About_WebProject" xml:space="preserve"><value>Osmium Web</value></data>
   <data name="About_WebRepository" xml:space="preserve"><value>OsmiumRemote/OsmiumWeb</value></data>

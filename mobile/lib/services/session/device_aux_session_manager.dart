@@ -158,7 +158,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
     if (activeMappings > 0 || activeSessions > 0) {
       try {
         await _tunnelService.invokeMethod<bool>('startOrUpdate', <String, dynamic>{
-          'title': 'Osmium 后台通道运行中',
+          'title': 'Osmium Plus 后台通道运行中',
           'body': activeMappings > 0
               ? '活跃端口转发：$activeMappings 条 · 后台会话：$activeSessions'
               : '正在保持后台文件传输与端口转发连接',

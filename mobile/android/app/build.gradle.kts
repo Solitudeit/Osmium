@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.osmium.osmium_mobile"
+        applicationId = "com.solitudeit.osmium_plus"
         minSdk = 26
         targetSdk = 36
         versionCode = flutter.versionCode
