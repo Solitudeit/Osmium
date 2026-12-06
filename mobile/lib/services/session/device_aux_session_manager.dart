@@ -25,9 +25,8 @@ class MobileAuxSessionHandle {
     required this.peerSupportsUdpTunnel,
     required this.isHeadlessAuxOnly,
     required this.getTransportRoute,
-    required void Function(String? reason) onDispose,
-  }) : // ignore: prefer_initializing_formals
-       _onDispose = onDispose;
+    required this.onDispose,
+  });
 
   final String sessionId;
   final String targetDeviceId;
@@ -36,7 +35,7 @@ class MobileAuxSessionHandle {
   final bool peerSupportsUdpTunnel;
   final bool isHeadlessAuxOnly;
   final int Function() getTransportRoute;
-  final void Function(String? reason) _onDispose;
+  final void Function(String? reason) onDispose;
 
   bool _disposed = false;
   bool get isDisposed => _disposed;
@@ -54,7 +53,7 @@ class MobileAuxSessionHandle {
   void dispose([String? reason]) {
     if (_disposed) return;
     _disposed = true;
-    _onDispose(reason);
+    onDispose(reason);
     unawaited(_endedCtrl.close());
   }
 }
@@ -63,19 +62,18 @@ class MobileAuxSessionLease {
   MobileAuxSessionLease({
     required this.deviceId,
     required this.session,
-    required void Function() onRelease,
-  }) : // ignore: prefer_initializing_formals
-       _onRelease = onRelease;
+    required this.onRelease,
+  });
 
   final String deviceId;
   final MobileAuxSessionHandle session;
-  final void Function() _onRelease;
+  final void Function() onRelease;
   bool _released = false;
 
   void release() {
     if (_released) return;
     _released = true;
-    _onRelease();
+    onRelease();
   }
 }
 
