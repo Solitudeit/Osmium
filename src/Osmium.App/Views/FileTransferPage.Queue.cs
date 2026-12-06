@@ -145,9 +145,7 @@ public sealed record FileTransferEntryRow(WorkspaceEntry Entry, WorkspaceRoot? R
         : Entry.Name;
 
     public string Size => Root != null
-        ? (Root.TotalBytes > 0
-            ? $"{FileTransferPage.DisplaySize(Root.FreeBytes)} 可用 / {FileTransferPage.DisplaySize(Root.TotalBytes)}"
-            : "")
+        ? ""
         : (Entry.Directory ? "—" : FileTransferPage.DisplaySize(Entry.Size));
 
     public string Modified => Root != null

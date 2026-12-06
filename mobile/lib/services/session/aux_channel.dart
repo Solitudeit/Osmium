@@ -770,7 +770,8 @@ class AuxTransferChannel {
     }
 
     final expiredOut = <int>[];
-    for (final tr in _outgoing.values) {
+    for (final tr in _outgoing.values.toList()) {
+      if (!_outgoing.containsKey(tr.id)) continue;
       if (tr.keepSending != null && !tr.keepSending!()) {
         expiredOut.add(tr.id);
         continue;
@@ -794,7 +795,9 @@ class AuxTransferChannel {
       var burst = 0;
       final winEnd = (tr.baseSeq + _windowSize).clamp(0, tr.totalChunks);
 
-      for (var seq = tr.baseSeq; seq < tr.nextSendSeq && burst < _maxBurst; seq++) {
+      for (var seq = tr.baseSeq;
+          seq < tr.nextSendSeq && burst < _maxBurst && _outgoing.containsKey(tr.id);
+          seq++) {
         if (tr.acked.contains(seq)) continue;
         final last = tr.inFlightLastSentMs[seq] ?? 0;
         if (now - last >= _chunkRetransmitMs) {
@@ -804,7 +807,9 @@ class AuxTransferChannel {
         }
       }
 
-      while (tr.nextSendSeq < winEnd && burst < _maxBurst) {
+      while (tr.nextSendSeq < winEnd &&
+          burst < _maxBurst &&
+          _outgoing.containsKey(tr.id)) {
         final seq = tr.nextSendSeq;
         if (_trySendTransferChunk(tr, seq, now)) {
           tr.nextSendSeq++;
@@ -820,7 +825,8 @@ class AuxTransferChannel {
     }
 
     final expiredIn = <int>[];
-    for (final inc in _incoming.values) {
+    for (final inc in _incoming.values.toList()) {
+      if (!_incoming.containsKey(inc.id)) continue;
       if (now - inc.lastActivityMs >= 20000) {
         expiredIn.add(inc.id);
         continue;

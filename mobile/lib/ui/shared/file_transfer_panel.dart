@@ -504,13 +504,13 @@ class _FileTransferContentState extends State<FileTransferContent> {
         .toList();
 
     return ListView(
-      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      padding: const EdgeInsets.only(top: 2, bottom: 8),
       children: [
         if (quickFolders.isNotEmpty) ...[
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
             child: Text(
-              '快捷位置',
+              '常用目录',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -518,30 +518,40 @@ class _FileTransferContentState extends State<FileTransferContent> {
               ),
             ),
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final folder in quickFolders)
-                ActionChip(
-                  avatar: Icon(_quickFolderIcon(folder), size: 16),
-                  label: Text(
-                    _quickFolderTitle(folder),
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  onPressed: () {
-                    final target = folder.id == 'download' ? '' : folder.path;
-                    unawaited(_loadFolder(target));
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
+          for (final folder in quickFolders)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              leading: Icon(
+                _quickFolderIcon(folder),
+                size: 22,
+                color: const Color(0xFFE8A838),
+              ),
+              title: Text(
+                _quickFolderTitle(folder),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+              ),
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              ),
+              onTap: () {
+                final target = folder.id == 'download' ? '' : folder.path;
+                unawaited(_loadFolder(target));
+              },
+            ),
+          const Divider(height: 16),
         ],
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+          padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
           child: Text(
-            '设备和驱动器 (${drives.length})',
+            '设备和驱动器',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -549,105 +559,41 @@ class _FileTransferContentState extends State<FileTransferContent> {
             ),
           ),
         ),
-        for (final drive in drives) _buildDriveCard(context, drive),
+        for (final drive in drives) _buildDriveTile(context, drive),
       ],
     );
   }
 
-  Widget _buildDriveCard(BuildContext context, RemoteWorkspaceRoot drive) {
+  Widget _buildDriveTile(BuildContext context, RemoteWorkspaceRoot drive) {
     final cs = Theme.of(context).colorScheme;
-    final total = drive.totalBytes;
-    final free = drive.freeBytes;
-    final used = (total - free).clamp(0, total);
-    final ratio = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
-    final highUsage = ratio >= 0.90;
-    final barColor = highUsage ? cs.error : const Color(0xFF0078D4);
     final isRemovable = drive.kind == 'removable';
     final driveTitle = drive.label.contains('(')
         ? drive.label
         : '本地磁盘 (${drive.label})';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      elevation: 0,
-      color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => unawaited(_loadFolder(drive.path)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: barColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  isRemovable ? Icons.usb_rounded : Icons.storage_rounded,
-                  color: barColor,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      driveTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    if (total > 0) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          value: ratio,
-                          minHeight: 5,
-                          color: barColor,
-                          backgroundColor: cs.outlineVariant.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${_fmtSize(free)} 可用，共 ${_fmtSize(total)}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ] else
-                      Text(
-                        drive.path,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: cs.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
+      leading: Icon(
+        isRemovable ? Icons.usb_rounded : Icons.storage_rounded,
+        size: 22,
+        color: cs.primary,
       ),
+      title: Text(
+        driveTitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      ),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        size: 18,
+        color: cs.onSurfaceVariant,
+      ),
+      onTap: () => unawaited(_loadFolder(drive.path)),
     );
   }
 
