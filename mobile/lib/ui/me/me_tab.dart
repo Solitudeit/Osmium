@@ -1966,24 +1966,68 @@ class _MeTabState extends ConsumerState<MeTab> {
                           ),
                           OsmiumSectionHeader(context.l10n.about),
                           OsmiumSurfaceCard(
-                            child: MiuixArrowPreference(
-                              title: context.l10n.checkForUpdates,
-                              summary: _checkingUpdate
-                                  ? context.l10n.checking
-                                  : _updateCheckResult,
-                              startAction: const OsmiumPrefIcon(
-                                Icons.system_update_alt_rounded,
-                              ),
-                              endActions: [
-                                if (_checkingUpdate)
-                                  const SizedBox.square(
-                                    dimension: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
+                            child: Column(
+                              children: [
+                                MiuixArrowPreference(
+                                  title: context.l10n.checkForUpdates,
+                                  summary: _checkingUpdate
+                                      ? context.l10n.checking
+                                      : _updateCheckResult,
+                                  startAction: const OsmiumPrefIcon(
+                                    Icons.system_update_alt_rounded,
                                   ),
+                                  endActions: [
+                                    if (_checkingUpdate)
+                                      const SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                  ],
+                                  onClick: _checkingUpdate ? null : _checkForUpdate,
+                                ),
+                                const OsmiumCardDivider(),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const OsmiumPrefIcon(
+                                        Icons.info_outline_rounded,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Osmium Plus',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                                color: colors.onSurface,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '基于 Osmium（MIT License · Copyright © 2026 Dev. CodeCubist）',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: colors
+                                                    .onSurfaceVariantSummary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ],
-                              onClick: _checkingUpdate ? null : _checkForUpdate,
                             ),
                           ),
                           if (app.isLoggedIn) ...[

@@ -15,7 +15,7 @@
 #define AppName       "Osmium Plus"
 #define AppVersion    "1.3.0.0"
 #define AppVersionNum "1.3.0.0"
-#define AppPublisher  "Osmium"
+#define AppPublisher  "Solitudeit (Osmium Plus)"
 #define AppExe        "Osmium.exe"
 #define AppId         "{{D84B93F2-6C1E-4A95-8B27-5E3C1094F6A2}"
 #define MinimumWindowsBuild 17763
@@ -34,7 +34,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-AppCopyright=Copyright (C) 2026 {#AppPublisher}
+AppCopyright=Copyright (C) 2026 Solitudeit (Based on Osmium, MIT License)
 VersionInfoVersion={#AppVersionNum}
 VersionInfoProductVersion={#AppVersionNum}
 VersionInfoDescription={#AppName} Installer
@@ -74,20 +74,20 @@ Name: "chs"; MessagesFile: "ChineseSimplified.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-chs.WindowsVersionNotSupported=当前Windows无法运行此安装程序。Osmium至少需要Windows 10 1809（内部版本{#MinimumWindowsBuild}），并且需要与系统架构匹配的64位安装包。
-en.WindowsVersionNotSupported=This copy of Setup cannot run on your Windows system. Osmium requires Windows 10 version 1809 (build {#MinimumWindowsBuild}) or later and a 64-bit installer compatible with your system architecture.
+chs.WindowsVersionNotSupported=当前Windows无法运行此安装程序。Osmium Plus至少需要Windows 10 1809（内部版本{#MinimumWindowsBuild}），并且需要与系统架构匹配的64位安装包。
+en.WindowsVersionNotSupported=This copy of Setup cannot run on your Windows system. Osmium Plus requires Windows 10 version 1809 (build {#MinimumWindowsBuild}) or later and a 64-bit installer compatible with your system architecture.
 
 [CustomMessages]
-chs.WindowsBuildTooOld=当前Windows版本为%1。Osmium至少需要Windows 10 1809（内部版本{#MinimumWindowsBuild}）。%n%n请升级Windows后重新运行安装程序。按Win+R，输入winver可查看当前版本。
-en.WindowsBuildTooOld=Your Windows version is %1. Osmium requires Windows 10 version 1809 (build {#MinimumWindowsBuild}) or later.%n%nUpdate Windows and run Setup again. Press Win+R and enter winver to check your version.
+chs.WindowsBuildTooOld=当前Windows版本为%1。Osmium Plus至少需要Windows 10 1809（内部版本{#MinimumWindowsBuild}）。%n%n请升级Windows后重新运行安装程序。按Win+R，输入winver可查看当前版本。
+en.WindowsBuildTooOld=Your Windows version is %1. Osmium Plus requires Windows 10 version 1809 (build {#MinimumWindowsBuild}) or later.%n%nUpdate Windows and run Setup again. Press Win+R and enter winver to check your version.
 chs.UnknownArchitecture=未知
 en.UnknownArchitecture=Unknown
 #if TargetArch == "arm64"
-chs.WrongArchitecture=当前Windows架构为%1，此安装包需要ARM64版Windows。%n%n如果当前系统是x64，请下载Windows x64安装包。32位Windows无法安装Osmium。
-en.WrongArchitecture=Your Windows architecture is %1. This installer requires Windows on ARM64.%n%nFor x64 Windows, download the Windows x64 installer. Osmium requires a 64-bit edition of Windows.
+chs.WrongArchitecture=当前Windows架构为%1，此安装包需要ARM64版Windows。%n%n如果当前系统是x64，请下载Windows x64安装包。32位Windows无法安装Osmium Plus。
+en.WrongArchitecture=Your Windows architecture is %1. This installer requires Windows on ARM64.%n%nFor x64 Windows, download the Windows x64 installer. Osmium Plus requires a 64-bit edition of Windows.
 #else
-chs.WrongArchitecture=当前Windows架构为%1，无法运行此x64安装包。%n%n如果当前系统是ARM64，请下载Windows ARM64安装包。32位Windows无法安装Osmium。
-en.WrongArchitecture=Your Windows architecture is %1 and cannot run this x64 installer.%n%nFor ARM64 Windows, download the Windows ARM64 installer. Osmium requires a 64-bit edition of Windows.
+chs.WrongArchitecture=当前Windows架构为%1，无法运行此x64安装包。%n%n如果当前系统是ARM64，请下载Windows ARM64安装包。32位Windows无法安装Osmium Plus。
+en.WrongArchitecture=Your Windows architecture is %1 and cannot run this x64 installer.%n%nFor ARM64 Windows, download the Windows ARM64 installer. Osmium Plus requires a 64-bit edition of Windows.
 #endif
 
 chs.DownloadingWebView2=正在获取必要组件(Microsoft Edge WebView2运行时)...
@@ -107,7 +107,7 @@ en.DownloadFailedWebView2=Unable to retrieve the prerequisite (Microsoft Edge We
 
 en.RuntimeExecFailed=The prerequisite installer failed to execute. Please install it manually later. The main installation will now continue.
 en.InstallingDrivers=Deploying virtual USB and gamepad drivers, please wait...
-en.InstallingService=Registering Osmium system service, please wait...
+en.InstallingService=Registering Osmium Plus system service, please wait...
 en.EnablingBootService=Configuring unattended boot service, please wait...
 
 chs.TaskDesktopShortcut=创建桌面快捷方式
@@ -126,7 +126,7 @@ chs.TaskDriversGroup=驱动与组件:
 en.TaskDriversGroup=Drivers and components:
 
 chs.TaskAutoStart=开机自启动（静默隐藏到托盘）
-en.TaskAutoStart=Start Osmium with Windows (minimized to tray)
+en.TaskAutoStart=Start Osmium Plus with Windows (minimized to tray)
 
 chs.TaskBootService=启用开机登录前无人值守服务（锁屏/重启未登录也可远程连接）
 en.TaskBootService=Enable pre-login unattended boot service (connect from lock screen)
@@ -162,12 +162,12 @@ Name: "{autodesktop}\{#AppName}";    Filename: "{app}\{#AppExe}"; IconFilename: 
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
-    ValueType: string; ValueName: "{#AppName}"; ValueData: """{app}\{#AppExe}"" --startup"; \
+    ValueType: string; ValueName: "Osmium"; ValueData: """{app}\{#AppExe}"" --startup"; \
     Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
 Filename: "{app}\{#AppExe}"; Parameters: "--install-service"; StatusMsg: "{cm:InstallingService}"; Flags: runhidden waituntilterminated
-Filename: "{app}\{#AppExe}"; Parameters: "--enable-boot-service --data-dir ""{localappdata}\{#AppName}"""; StatusMsg: "{cm:EnablingBootService}"; Flags: runhidden waituntilterminated; Tasks: bootservice
+Filename: "{app}\{#AppExe}"; Parameters: "--enable-boot-service --data-dir ""{localappdata}\Osmium"""; StatusMsg: "{cm:EnablingBootService}"; Flags: runhidden waituntilterminated; Tasks: bootservice
 Filename: "{app}\{#AppExe}"; Parameters: "--install-drivers"; StatusMsg: "{cm:InstallingDrivers}"; Flags: runhidden waituntilterminated; Tasks: installdrivers
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchOsmium}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 

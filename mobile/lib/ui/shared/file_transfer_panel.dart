@@ -759,7 +759,7 @@ class _FileTransferContentState extends State<FileTransferContent> {
                                         Icons.download_rounded,
                                         size: 18,
                                       ),
-                                      tooltip: '下载到手机 /Download/Osmium',
+                                      tooltip: '下载到手机 /Download/Osmium Plus',
                                       onPressed: _canDownload
                                           ? () => _downloadEntry(e)
                                           : null,
@@ -913,7 +913,7 @@ class _DeviceFileTransferPageState
       setState(() {
         _connecting = false;
         _error = res.error == DeviceAuxSessionManager.peerUpgradeRequiredCode
-            ? '对端 Osmium 版本过低，请将电脑端更新至最新版本以支持无画面文件传输。'
+            ? '对端 Osmium Plus 版本过低，请将电脑端更新至最新版本以支持无画面文件传输。'
             : res.error;
       });
       return;

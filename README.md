@@ -1,12 +1,12 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/OsmiumRemote/Osmium/master/assets/osmium_logo.svg" alt="Osmium Logo" width="128" />
+  <img src="https://raw.githubusercontent.com/OsmiumRemote/Osmium/master/assets/osmium_logo.svg" alt="Osmium Plus Logo" width="128" />
   <h1><a href="https://github.com/Solitudeit/Osmium">Osmium Plus</a></h1>
 </div>
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Android%20%7C%20Web-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-orange)
-![Stars](https://img.shields.io/github/stars/OsmiumRemote/Osmium?style=flat&color=yellow)
-![Downloads](https://img.shields.io/github/downloads/OsmiumRemote/Osmium/total?style=flat&color=blue)
+![Stars](https://img.shields.io/github/stars/Solitudeit/Osmium?style=flat&color=yellow)
+![Downloads](https://img.shields.io/github/downloads/Solitudeit/Osmium/total?style=flat&color=blue)
 
 ### Supports 4K, up to 240FPS, HDR, and P2P direct connection! An open-source, permanently free low-latency remote desktop assistance and game streaming software
 
@@ -42,7 +42,7 @@
 
 ## How to Use
 
-- Download and install the latest release from [Releases](https://github.com/OsmiumRemote/Osmium/releases) on your host and client devices, or open the [Web Client](https://web.osmiumremote.org) directly
+- Download and install the latest release from [Releases](https://github.com/Solitudeit/Osmium/releases) on your host and client devices, or open the [Web Client](https://web.osmiumremote.org) directly
 - Sign in on the **Account** page with email, OAuth, QR code, or a login key to sync your device list, or enable remote access on the host
 - Select an online host from your device list or enter its Device ID to connect
 - Adjust resolution, frame rate, codec, mouse mode, audio, or privacy screen from the in-session control bar
@@ -51,7 +51,7 @@
 
 Open **File Transfer** or **Port Forwarding** directly from a device's detail page without launching a remote desktop video stream, or open them from the in-session control sidebar while viewing the remote screen.
 
-- **File Transfer**: Pure transfer tool (no remote delete/rename) supporting same-account full-disk read-only browsing, multi-file & folder upload/download, `.part` resumable transfers, and Cloud Relay fallback. Received files default to `<InstallDir>\Download` on Windows and `/sdcard/Download/Osmium/` on Android.
+- **File Transfer**: Pure transfer tool (no remote delete/rename) supporting same-account full-disk read-only browsing, multi-file & folder upload/download, `.part` resumable transfers, and Cloud Relay fallback. Received files default to `<InstallDir>\Download` on Windows and `/sdcard/Download/Osmium Plus/` on Android.
 - **TCP/UDP Port Forwarding**: Same-account unattended auto-approval for host loopback and LAN targets, supporting `127.0.0.1` local bindings or `0.0.0.0` LAN sharing (automatically stopped on Wi-Fi/network changes for safety), with Android foreground service keep-alive.
 
 ### Remote shell assistance
@@ -73,6 +73,10 @@ Use `Ctrl+Shift+C` to copy and `Ctrl+Shift+V` to paste. The terminal sends `Ctrl
 ![English](https://img.shields.io/badge/English-en--US-informational)
 ![简体中文](https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-zh--CN-informational)
 
+## License & Upstream Attribution
+
+**Osmium Plus** is a fork and derivative work based on [OsmiumRemote/Osmium](https://github.com/OsmiumRemote/Osmium) (`Copyright (c) 2026 Dev. CodeCubist`), licensed under the [MIT License](./LICENSE).
+
 ## Contributors
 
-<a href="https://github.com/OsmiumRemote/Osmium/graphs/contributors"><img src="https://contrib.rocks/image?repo=OsmiumRemote/Osmium" /></a>
+<a href="https://github.com/Solitudeit/Osmium/graphs/contributors"><img src="https://contrib.rocks/image?repo=Solitudeit/Osmium" /></a>

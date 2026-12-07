@@ -246,7 +246,7 @@ class SignalingClient {
   String _deviceSecret = '';
   String _pendingFallbackDeviceSecret = '';
   final String _instanceId = DeviceIdentity.generateDeviceSecret().substring(0, 24);
-  String _deviceName = 'Osmium Mobile';
+  String _deviceName = 'Osmium Plus Mobile';
   String _ltoken = '';
   String _registeredLtoken = '';
 
@@ -977,7 +977,7 @@ class SignalingClient {
           ConnectChallengeEvent(
             sessionId: (root['sessionId'] ?? '').toString(),
             hostDeviceId: (root['hostDeviceId'] ?? '').toString(),
-            hostName: (root['hostName'] ?? 'Osmium Host').toString(),
+            hostName: (root['hostName'] ?? 'Osmium Plus Host').toString(),
             hostPublicKeyBase64: (root['hostPublicKey'] ?? '').toString(),
             hostChallengeNonceBase64: (root['hostChallengeNonce'] ?? '')
                 .toString(),

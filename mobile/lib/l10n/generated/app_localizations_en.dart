@@ -383,7 +383,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanTheQrCodeShownInTheOsmiumDesktopApp =>
-      'Scan the QR code shown in the Osmium desktop app';
+      'Scan the QR code shown in the Osmium Plus desktop app';
 
   @override
   String get cameraAccessIsRequiredToScanQrCodes =>
@@ -457,7 +457,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateAvailableTitle(Object version) {
-    return 'Osmium $version is available';
+    return 'Osmium Plus $version is available';
   }
 
   @override
@@ -1107,7 +1107,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String completeProviderAuthInBrowser(Object provider) {
-    return 'Complete the $provider sign-in in your browser; you\'ll be returned to Osmium automatically.';
+    return 'Complete the $provider sign-in in your browser; you\'ll be returned to Osmium Plus automatically.';
   }
 
   @override
@@ -1402,7 +1402,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aLoginKeyLetsYouSignInToOsmiumWithoutAPasswordOr =>
-      'A login key lets you sign in to Osmium without a password or two-step verification.';
+      'A login key lets you sign in to Osmium Plus without a password or two-step verification.';
 
   @override
   String get noLoginKeysYet => 'No login keys yet';
@@ -1454,7 +1454,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remove2 => 'Remove';
 
   @override
-  String get osmiumUser => 'Osmium user';
+  String get osmiumUser => 'Osmium Plus user';
 
   @override
   String get noEmailBound => 'No email bound';
@@ -1743,7 +1743,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thisAccountIsAlreadyLinkedToAnotherOsmiumAccount =>
-      'This account is already linked to another Osmium account';
+      'This account is already linked to another Osmium Plus account';
 
   @override
   String get thisAccountIsAlreadyLinkedToThatPlatform =>
@@ -1835,7 +1835,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signInToYourOsmiumAccountFirst =>
-      'Sign in to your Osmium account first';
+      'Sign in to your Osmium Plus account first';
 
   @override
   String get theVerificationAddressHasAnUnexpectedDomainReque =>
@@ -2219,7 +2219,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String savedFilesToOsmiumFolder(Object count) {
-    return 'Saved $count files to OsmiumReceived in Files';
+    return 'Saved $count files to Osmium Plus in Files';
   }
 
   @override

@@ -97,7 +97,7 @@
   <data name="Assist_NoRecent" xml:space="preserve"><value>暂无历史连接记录</value></data>
   <data name="Assist_EndSession" xml:space="preserve"><value>结束远控</value></data>
   <data name="Assist_Connecting" xml:space="preserve"><value>正在建立连接...</value></data>
-  <data name="Assist_ShareClipboardFmt" xml:space="preserve"><value>Osmium设备ID: {0} | 远控代码: {1}</value></data>
+  <data name="Assist_ShareClipboardFmt" xml:space="preserve"><value>Osmium Plus设备ID: {0} | 远控代码: {1}</value></data>
   <data name="Host_PrimaryTag" xml:space="preserve"><value> - 主屏</value></data>
   <data name="Host_DefaultDisplay" xml:space="preserve"><value>主显示器</value></data>
   <data name="Host_DisplayItemNamedFmt" xml:space="preserve"><value>显示器{0} - {1} - {2}×{3} @ {4}Hz{5}</value></data>
@@ -165,12 +165,12 @@
   <data name="Set_CloseToTray" xml:space="preserve"><value>关闭时隐藏到系统托盘</value></data>
   <data name="Set_HideToTrayOnMinimize" xml:space="preserve"><value>最小化时直接隐藏到系统托盘</value></data>
   <data name="Set_AutoStart" xml:space="preserve"><value>开机自动启动</value></data>
-  <data name="Set_AutoStartDesc" xml:space="preserve"><value>登录Windows后自动启动Osmium</value></data>
-  <data name="Tray_OpenMain" xml:space="preserve"><value>打开Osmium</value></data>
+  <data name="Set_AutoStartDesc" xml:space="preserve"><value>登录Windows后自动启动Osmium Plus</value></data>
+  <data name="Tray_OpenMain" xml:space="preserve"><value>打开Osmium Plus</value></data>
   <data name="Tray_AutoStart" xml:space="preserve"><value>开机自动启动</value></data>
   <data name="Tray_DisconnectHost" xml:space="preserve"><value>断开当前被控连接</value></data>
-  <data name="Tray_Exit" xml:space="preserve"><value>退出Osmium</value></data>
-  <data name="Tray_TooltipControlling" xml:space="preserve"><value>Osmium - 正在被远程控制</value></data>
+  <data name="Tray_Exit" xml:space="preserve"><value>退出Osmium Plus</value></data>
+  <data name="Tray_TooltipControlling" xml:space="preserve"><value>Osmium Plus - 正在被远程控制</value></data>
   <data name="Set_ResTitle" xml:space="preserve"><value>分辨率</value></data>
   <data name="Set_ResDesc" xml:space="preserve"><value>串流编码尺寸上限，超出时等比缩小，不会修改远端显示器分辨率</value></data>
   <data name="Set_ResAutoHost" xml:space="preserve"><value>跟随被控端原生分辨率</value></data>
@@ -377,14 +377,14 @@
   <data name="Dialog_DefaultPeerName" xml:space="preserve"><value>远端主控设备</value></data>
   <data name="Common_On" xml:space="preserve"><value>开启</value></data>
   <data name="Common_Off" xml:space="preserve"><value>关闭</value></data>
-  <data name="Startup_ErrorCaption" xml:space="preserve"><value>Osmium启动错误</value></data>
-  <data name="Startup_ErrorTitleFmt" xml:space="preserve"><value>Osmium启动失败 - {0}</value></data>
+  <data name="Startup_ErrorCaption" xml:space="preserve"><value>Osmium Plus启动错误</value></data>
+  <data name="Startup_ErrorTitleFmt" xml:space="preserve"><value>Osmium Plus启动失败 - {0}</value></data>
   <data name="Startup_CrashLogSavedFmt" xml:space="preserve"><value>崩溃日志已保存至：</value></data>
-  <data name="Crash_ErrorCaption" xml:space="preserve"><value>Osmium运行错误</value></data>
-  <data name="Crash_ErrorTitleFmt" xml:space="preserve"><value>Osmium遇到错误（{0}）</value></data>
+  <data name="Crash_ErrorCaption" xml:space="preserve"><value>Osmium Plus运行错误</value></data>
+  <data name="Crash_ErrorTitleFmt" xml:space="preserve"><value>Osmium Plus遇到错误（{0}）</value></data>
   <data name="Crash_InnerExceptionFmt" xml:space="preserve"><value>内部错误：{0}：{1}</value></data>
   <data name="Update_WindowTitle" xml:space="preserve"><value>更新公告</value></data>
-  <data name="Update_TitleFmt" xml:space="preserve"><value>Osmium {0}已发布</value></data>
+  <data name="Update_TitleFmt" xml:space="preserve"><value>Osmium Plus {0}已发布</value></data>
   <data name="Update_NoNotes" xml:space="preserve"><value>有新版本可用。</value></data>
   <data name="Update_DownloadInstaller" xml:space="preserve"><value>下载安装版</value></data>
   <data name="Update_DownloadPortable" xml:space="preserve"><value>下载便携版</value></data>
@@ -641,7 +641,7 @@
   <data name="Set_ShowLocalDeviceDesc" xml:space="preserve"><value>关闭后直接显示其他设备，当没有任何其他设备时仍会显示本机</value></data>
   <data name="Set_DevicesSectionTitle" xml:space="preserve"><value>同账户已登录设备</value></data>
   <data name="Set_DevicesLoginPromptTitle" xml:space="preserve"><value>尚未登录账户</value></data>
-  <data name="Set_DevicesLoginPromptDesc" xml:space="preserve"><value>登录Osmium账户后，可在此管理侧边栏设备显示与远程退出设备</value></data>
+  <data name="Set_DevicesLoginPromptDesc" xml:space="preserve"><value>登录Osmium Plus账户后，可在此管理侧边栏设备显示与远程退出设备</value></data>
   <data name="Set_DevicesEmpty" xml:space="preserve"><value>当前账户暂无已登录设备记录</value></data>
   <data name="Set_DeviceThisTag" xml:space="preserve"><value>本机</value></data>
   <data name="Set_DeviceSidebarToggleLabel" xml:space="preserve"><value>侧边栏显示</value></data>
@@ -653,8 +653,8 @@
   <data name="Acc_WizardHaveOtpBtn" xml:space="preserve"><value>已有验证码？直接输入</value></data>
   <data name="Acc_OtpSendCooldownFmt" xml:space="preserve"><value>发送验证码 - {0}s</value></data>
   <data name="Acc_OtpResendCooldownFmt" xml:space="preserve"><value>重新发送 - {0}s</value></data>
-  <data name="Acc_ModeLoginDesc" xml:space="preserve"><value>使用已有邮箱和密码登录Osmium账户</value></data>
-  <data name="Acc_ModeRegisterDesc" xml:space="preserve"><value>通过邮箱验证创建新的Osmium账户</value></data>
+  <data name="Acc_ModeLoginDesc" xml:space="preserve"><value>使用已有邮箱和密码登录Osmium Plus账户</value></data>
+  <data name="Acc_ModeRegisterDesc" xml:space="preserve"><value>通过邮箱验证创建新的Osmium Plus账户</value></data>
   <data name="Acc_ModeResetDesc" xml:space="preserve"><value>通过邮箱验证码重设您的账户登录密码</value></data>
   <data name="Set_DeviceRenameBtn" xml:space="preserve"><value>重命名</value></data>
   <data name="Set_DeviceRenameTitle" xml:space="preserve"><value>重命名设备</value></data>
@@ -714,7 +714,7 @@
   <data name="Host_RowNotifyOnConnect" xml:space="preserve"><value>被远控连接时发送Windows系统通知</value></data>
   <data name="Host_RowNotifyOnConnectDesc" xml:space="preserve"><value>当有远程设备连接控制本机时，在屏幕右下角弹出Windows默认通知提醒</value></data>
   <data name="Host_RowFlashTaskbarOnConnect" xml:space="preserve"><value>被远控连接时任务栏标签标红提醒</value></data>
-  <data name="Host_RowFlashTaskbarOnConnectDesc" xml:space="preserve"><value>被控连接后任务栏上的Osmium窗口标签常亮红色，手动对焦窗口一次或断开后自动恢复常规</value></data>
+  <data name="Host_RowFlashTaskbarOnConnectDesc" xml:space="preserve"><value>被控连接后任务栏上的Osmium Plus窗口标签常亮红色，手动对焦窗口一次或断开后自动恢复常规</value></data>
   <data name="Conn_BlockedWhileHost" xml:space="preserve"><value>当前本机正在被远程控制，无法同时远控其他设备</value></data>
   <data name="Conn_AlreadyControlling" xml:space="preserve"><value>该设备已在另一个远程会话窗口中打开</value></data>
   <data name="Session_RouteRelay" xml:space="preserve"><value>云端中继</value></data>
@@ -772,8 +772,8 @@
   <data name="Session_PrimaryDisplayTag" xml:space="preserve"><value>主</value></data>
   <data name="Session_NoDisplays" xml:space="preserve"><value>未检测到显示器</value></data>
   <data name="Acc_ModeQrLogin" xml:space="preserve"><value>扫码登录</value></data>
-  <data name="Acc_ModeQrLoginDesc" xml:space="preserve"><value>使用手机端Osmium扫描二维码安全登录</value></data>
-  <data name="Acc_QrWaitingScan" xml:space="preserve"><value>请使用手机端Osmium扫码</value></data>
+  <data name="Acc_ModeQrLoginDesc" xml:space="preserve"><value>使用手机端Osmium Plus扫描二维码安全登录</value></data>
+  <data name="Acc_QrWaitingScan" xml:space="preserve"><value>请使用手机端Osmium Plus扫码</value></data>
   <data name="Acc_QrScanned" xml:space="preserve"><value>已扫码，请在手机端完成安全验证</value></data>
   <data name="Acc_QrAwaitingConfirm" xml:space="preserve"><value>请在手机端确认登录</value></data>
   <data name="Acc_QrExpired" xml:space="preserve"><value>二维码已失效</value></data>
@@ -818,7 +818,7 @@
   <data name="Set_ServiceAutoStart" xml:space="preserve"><value>注册为系统服务进程</value></data>
   <data name="Set_ServiceAutoStartDesc" xml:space="preserve"><value>作为Windows系统服务在开机时自动后台运行被控端，无需登录系统桌面即可远程连接、锁屏解锁或配合远程开机使用</value></data>
   <data name="Set_ServiceAutoStartConfirmTitle" xml:space="preserve"><value>启用系统服务开机自启动</value></data>
-  <data name="Set_ServiceAutoStartConfirmBody" xml:space="preserve"><value>需要管理员权限将Osmium注册为Windows系统服务。开启后电脑开机停留在锁屏界面时即可自动上线并接收远程连接，登录桌面后会自动切换至桌面客户端。</value></data>
+  <data name="Set_ServiceAutoStartConfirmBody" xml:space="preserve"><value>需要管理员权限将Osmium Plus注册为Windows系统服务。开启后电脑开机停留在锁屏界面时即可自动上线并接收远程连接，登录桌面后会自动切换至桌面客户端。</value></data>
   <data name="Set_ServiceAutoStartEnableBtn" xml:space="preserve"><value>注册并启用</value></data>
   <data name="Set_ServiceAutoStartFailedTitle" xml:space="preserve"><value>系统服务自启动配置未完成</value></data>
   <data name="Set_ServiceAutoStartFailedBody" xml:space="preserve"><value>未能完成系统服务注册或更新，请确认已授予管理员权限并重试。</value></data>
@@ -891,7 +891,7 @@
   <data name="Acc_OAuthUnbindConfirmTitle" xml:space="preserve"><value>解除账号绑定</value></data>
   <data name="Acc_OAuthUnbindConfirmBodyFmt" xml:space="preserve"><value>确定要解除{0}账号的绑定吗？解除后将无法通过{0}登录当前账号。</value></data>
   <data name="Acc_MsgOAuthUnboundFmt" xml:space="preserve"><value>已解除{0}账号绑定</value></data>
-  <data name="Acc_ErrOAuthAlreadyBound" xml:space="preserve"><value>该账号已绑定其他Osmium账号</value></data>
+  <data name="Acc_ErrOAuthAlreadyBound" xml:space="preserve"><value>该账号已绑定其他Osmium Plus账号</value></data>
   <data name="Acc_ErrOAuthProviderAlreadyBound" xml:space="preserve"><value>当前账号已绑定该平台</value></data>
   <data name="Tab_RemotePower" xml:space="preserve"><value>远程开关机</value></data>
   <data name="Power_SecLocalTitle" xml:space="preserve"><value>本机远程开关机</value></data>
@@ -1105,7 +1105,7 @@
   <data name="Host_VddDriverReady" xml:space="preserve"><value>已安装且运行正常，支持手机/平板作为多屏无线扩展显示器</value></data>
   <data name="Host_VddDriverMissing" xml:space="preserve"><value>未安装，安装后可将同账号手机或平板扩展为Windows副屏</value></data>
   <data name="Host_VddDriverUninstallTitle" xml:space="preserve"><value>卸载虚拟扩展显示器驱动</value></data>
-  <data name="Host_VddDriverUninstallConfirm" xml:space="preserve"><value>确定卸载Osmium虚拟扩展显示器驱动吗？卸载前将断开所有正在使用的无线扩展屏幕。</value></data>
+  <data name="Host_VddDriverUninstallConfirm" xml:space="preserve"><value>确定卸载Osmium Plus虚拟扩展显示器驱动吗？卸载前将断开所有正在使用的无线扩展屏幕。</value></data>
   <data name="Tab_Advanced" xml:space="preserve"><value>高级设置</value></data>
   <data name="Adv_EnableTitle" xml:space="preserve"><value>启用高级设置</value></data>
   <data name="Adv_ResetTitle" xml:space="preserve"><value>复原原始参数</value></data>
@@ -1154,10 +1154,10 @@
   <data name="Adv_WarnConfirmCountdownFmt" xml:space="preserve"><value>请阅读风险提示 ({0}s)</value></data>
   <data name="Adv_WarnConfirmReady" xml:space="preserve"><value>我已知晓风险，确认开启</value></data>
   <data name="Host_RowPopupWindowOnConnect" xml:space="preserve"><value>被远控连接时弹出软件窗口</value></data>
-  <data name="Host_RowPopupWindowOnConnectDesc" xml:space="preserve"><value>开启后，每次被远程连接时自动从托盘或后台弹出并显示Osmium主窗口</value></data>
+  <data name="Host_RowPopupWindowOnConnectDesc" xml:space="preserve"><value>开启后，每次被远程连接时自动从托盘或后台弹出并显示Osmium Plus主窗口</value></data>
   <data name="Host_RowPopupWindowOnlyNonSameAccount" xml:space="preserve"><value>同账户远程不弹出</value></data>
   <data name="Host_RowPopupWindowOnlyNonSameAccountDesc" xml:space="preserve"><value>开启后，登录同一账号的设备远程连接时不弹出窗口，仅其他非同账户用户连接时自动弹出软件窗口</value></data>
-  <data name="Acc_ClientUpdateRequiredTitle" xml:space="preserve"><value>登录前需要更新Osmium</value></data>
+  <data name="Acc_ClientUpdateRequiredTitle" xml:space="preserve"><value>登录前需要更新Osmium Plus</value></data>
   <data name="Acc_OpenReleasesBtn" xml:space="preserve"><value>打开下载页</value></data>
   <data name="Nav_PortMapping" xml:space="preserve"><value>端口映射</value></data>
   <data name="Peer_UploadFilesAction" xml:space="preserve"><value>上传文件</value></data>
@@ -1219,7 +1219,7 @@
   <data name="FileTransfer_Saved" xml:space="preserve"><value>已保存</value></data>
   <data name="FileTransfer_Cancelled" xml:space="preserve"><value>已取消</value></data>
   <data name="FileTransfer_DirectDisconnected" xml:space="preserve"><value>P2P直连已断开。</value></data>
-  <data name="FileTransfer_UpdateRemote" xml:space="preserve"><value>请将远端Osmium更新到支持此页面的版本。</value></data>
+  <data name="FileTransfer_UpdateRemote" xml:space="preserve"><value>请将远端Osmium Plus更新到支持此页面的版本。</value></data>
   <data name="FileTransfer_TransferDenied" xml:space="preserve"><value>远端文件传输权限或方向受限。</value></data>
   <data name="FileTransfer_DestinationUnavailable" xml:space="preserve"><value>无法访问目标路径。</value></data>
   <data name="FileTransfer_SourceUnavailable" xml:space="preserve"><value>源文件已变更或不可读。</value></data>
@@ -1318,21 +1318,21 @@
   <data name="PortMapping_ApprovalMessageFmt" xml:space="preserve"><value>设备{0}请求通过本机访问{1}。</value></data>
   <data name="Announcement_Important" xml:space="preserve"><value>重要公告</value></data>
   <data name="Announcement_System" xml:space="preserve"><value>系统公告</value></data>
-  <data name="Announcement_TitleFmt" xml:space="preserve"><value>Osmium - {0}</value></data>
+  <data name="Announcement_TitleFmt" xml:space="preserve"><value>Osmium Plus - {0}</value></data>
   <data name="Announcement_CountdownFmt" xml:space="preserve"><value>请先阅读此重要公告，{0}秒后可关闭</value></data>
   <data name="Announcement_CountdownEnded" xml:space="preserve"><value>阅读倒计时已结束，现在可以关闭公告</value></data>
   <data name="Announcement_CloseCountdownFmt" xml:space="preserve"><value>关闭（{0}秒）</value></data>
   <data name="Announcement_Acknowledge" xml:space="preserve"><value>我知道了</value></data>
-  <data name="About_ProductFamily" xml:space="preserve"><value>OsmiumRemote</value></data>
+  <data name="About_ProductFamily" xml:space="preserve"><value>Osmium Plus</value></data>
   <data name="App_Name" xml:space="preserve"><value>Osmium Plus</value></data>
-  <data name="About_OsmiumRepository" xml:space="preserve"><value>OsmiumRemote/Osmium</value></data>
+  <data name="About_OsmiumRepository" xml:space="preserve"><value>Solitudeit/Osmium</value></data>
   <data name="About_WebProject" xml:space="preserve"><value>Osmium Web</value></data>
   <data name="About_WebRepository" xml:space="preserve"><value>OsmiumRemote/OsmiumWeb</value></data>
   <data name="About_PlatformWeb" xml:space="preserve"><value>Web</value></data>
   <data name="About_PlatformWindows" xml:space="preserve"><value>Windows</value></data>
   <data name="About_PlatformAndroid" xml:space="preserve"><value>Android</value></data>
   <data name="About_PlatformMac" xml:space="preserve"><value>macOS</value></data>
-  <data name="About_Copyright" xml:space="preserve"><value>Osmium开发团队与CodeCubist项目 © 保留所有权利。</value></data>
+  <data name="About_Copyright" xml:space="preserve"><value>Osmium Plus by Solitudeit · 基于 Osmium 开源项目（MIT License · Copyright © 2026 Dev. CodeCubist）</value></data>
   <data name="Settings_MegabytesFmt" xml:space="preserve"><value>{0} MB</value></data>
   <data name="Settings_FrameRateFmt" xml:space="preserve"><value>{0} FPS</value></data>
   <data name="Settings_HostBitrateFmt" xml:space="preserve"><value>{0:F0} Mbps</value></data>
@@ -1341,7 +1341,7 @@
   <data name="Codec_HEVC" xml:space="preserve"><value>HEVC</value></data>
   <data name="Codec_AV1" xml:space="preserve"><value>AV1</value></data>
   <data name="Settings_FrameRateRangeFmt" xml:space="preserve"><value>帧率（{0}–{1} FPS）</value></data>
-  <data name="Session_WindowTitleFmt" xml:space="preserve"><value>Osmium - {0}</value></data>
+  <data name="Session_WindowTitleFmt" xml:space="preserve"><value>Osmium Plus - {0}</value></data>
   <data name="Session_CtrlAltDel" xml:space="preserve"><value>Ctrl+Alt+Del</value></data>
   <data name="ExtDisplay_NumberFmt" xml:space="preserve"><value>显示器{0}</value></data>
   <data name="ExtDisplay_OutputFmt" xml:space="preserve"><value>{0} × {1} · {2} Hz · {3}</value></data>
@@ -1359,10 +1359,10 @@
   <data name="Tray_OpenDownloadFolder" xml:space="preserve"><value>打开下载目录</value></data>
   <data name="Tray_ActiveUtilityCountFmt" xml:space="preserve"><value>活跃后台通道：{0}</value></data>
   <data name="Tray_DisconnectAllUtility" xml:space="preserve"><value>断开所有后台通道</value></data>
-  <data name="Tray_CloseToTrayTipTitle" xml:space="preserve"><value>Osmium 已最小化到托盘</value></data>
+  <data name="Tray_CloseToTrayTipTitle" xml:space="preserve"><value>Osmium Plus 已最小化到托盘</value></data>
   <data name="Tray_CloseToTrayTipBody" xml:space="preserve"><value>程序仍在后台运行以支持无人值守远程连接、文件传输和端口转发，可在托盘图标右键退出。</value></data>
   <data name="Set_StartMinimizedToTray" xml:space="preserve"><value>启动时最小化到托盘</value></data>
-  <data name="Set_StartMinimizedToTrayDesc" xml:space="preserve"><value>启动 Osmium 后直接隐藏到系统托盘后台运行，不弹出主窗口。</value></data>
+  <data name="Set_StartMinimizedToTrayDesc" xml:space="preserve"><value>启动 Osmium Plus 后直接隐藏到系统托盘后台运行，不弹出主窗口。</value></data>
   <data name="Set_FileTransferReceivedDir" xml:space="preserve"><value>文件接收保存目录</value></data>
   <data name="Set_FileTransferReceivedDirFallbackFmt" xml:space="preserve"><value>{0}（自定义目录 {1} 不可写，已自动回退）</value></data>
   <data name="Set_OpenFolder" xml:space="preserve"><value>打开目录</value></data>
@@ -1370,8 +1370,8 @@
   <data name="Set_ResetDefault" xml:space="preserve"><value>恢复默认</value></data>
   <data name="FileTransfer_ConnectingAuxFmt" xml:space="preserve"><value>正在建立到 {0} 的后台文件通道...</value></data>
   <data name="FileTransfer_ConnectedRelayFmt" xml:space="preserve"><value>已通过云中继连接到 {0}（自动限制单文件并发以保证稳定）</value></data>
-  <data name="FileTransfer_PeerUpgradeRequired" xml:space="preserve"><value>对端设备版本过低，请将对端 Osmium 升级到最新版本以支持无画面文件传输与 UDP 转发。</value></data>
-  <data name="PortMapping_ErrorUdpUnsupported" xml:space="preserve"><value>对端 Osmium 版本过低，不支持 UDP 端口转发，请将对端升级到最新版本。</value></data>
+  <data name="FileTransfer_PeerUpgradeRequired" xml:space="preserve"><value>对端设备版本过低，请将对端 Osmium Plus 升级到最新版本以支持无画面文件传输与 UDP 转发。</value></data>
+  <data name="PortMapping_ErrorUdpUnsupported" xml:space="preserve"><value>对端 Osmium Plus 版本过低，不支持 UDP 端口转发，请将对端升级到最新版本。</value></data>
   <data name="PortMapping_ConnectingAux" xml:space="preserve"><value>正在建立后台端口转发通道...</value></data>
   <data name="PortMapping_ReadyHeadless" xml:space="preserve"><value>开启任意规则后将自动建立后台无人值守通道（无需远程画面）</value></data>
   <data name="PortMapping_Protocol" xml:space="preserve"><value>协议</value></data>

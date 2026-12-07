@@ -261,7 +261,7 @@ class OsmiumStorageBridge(private val context: Context) :
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Osmium")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Osmium Plus")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
@@ -281,7 +281,7 @@ class OsmiumStorageBridge(private val context: Context) :
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
-                return "/sdcard/Download/Osmium/$fileName"
+                return "/sdcard/Download/Osmium Plus/$fileName"
             } catch (e: Exception) {
                 resolver.delete(uri, null, null)
                 throw e
@@ -289,7 +289,7 @@ class OsmiumStorageBridge(private val context: Context) :
         } else {
             @Suppress("DEPRECATION")
             val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            val targetDir = File(downloads, "Osmium").apply { mkdirs() }
+            val targetDir = File(downloads, "Osmium Plus").apply { mkdirs() }
             val dest = File(targetDir, fileName)
             FileInputStream(sourceFile).use { input ->
                 FileOutputStream(dest).use { out ->

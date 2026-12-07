@@ -97,7 +97,7 @@
   <data name="Assist_NoRecent" xml:space="preserve"><value>No recent connections</value></data>
   <data name="Assist_EndSession" xml:space="preserve"><value>End Session</value></data>
   <data name="Assist_Connecting" xml:space="preserve"><value>Connecting...</value></data>
-  <data name="Assist_ShareClipboardFmt" xml:space="preserve"><value>Osmium ID: {0} | Access Code: {1}</value></data>
+  <data name="Assist_ShareClipboardFmt" xml:space="preserve"><value>Osmium Plus ID: {0} | Access Code: {1}</value></data>
   <data name="Host_PrimaryTag" xml:space="preserve"><value> - Primary</value></data>
   <data name="Host_DefaultDisplay" xml:space="preserve"><value>Primary Display</value></data>
   <data name="Host_DisplayItemNamedFmt" xml:space="preserve"><value>Display {0} - {1} - {2}×{3} @ {4}Hz{5}</value></data>
@@ -165,12 +165,12 @@
   <data name="Set_CloseToTray" xml:space="preserve"><value>Hide to System Tray on Close</value></data>
   <data name="Set_HideToTrayOnMinimize" xml:space="preserve"><value>Hide Directly to System Tray on Minimize</value></data>
   <data name="Set_AutoStart" xml:space="preserve"><value>Launch at Windows Startup</value></data>
-  <data name="Set_AutoStartDesc" xml:space="preserve"><value>Automatically start Osmium when signing in to Windows</value></data>
-  <data name="Tray_OpenMain" xml:space="preserve"><value>Open Osmium</value></data>
+  <data name="Set_AutoStartDesc" xml:space="preserve"><value>Automatically start Osmium Plus when signing in to Windows</value></data>
+  <data name="Tray_OpenMain" xml:space="preserve"><value>Open Osmium Plus</value></data>
   <data name="Tray_AutoStart" xml:space="preserve"><value>Launch at Startup</value></data>
   <data name="Tray_DisconnectHost" xml:space="preserve"><value>Disconnect Current Session</value></data>
-  <data name="Tray_Exit" xml:space="preserve"><value>Exit Osmium</value></data>
-  <data name="Tray_TooltipControlling" xml:space="preserve"><value>Osmium - Remote Control Active</value></data>
+  <data name="Tray_Exit" xml:space="preserve"><value>Exit Osmium Plus</value></data>
+  <data name="Tray_TooltipControlling" xml:space="preserve"><value>Osmium Plus - Remote Control Active</value></data>
   <data name="Set_ResTitle" xml:space="preserve"><value>Resolution</value></data>
   <data name="Set_ResDesc" xml:space="preserve"><value>Stream encoding size cap; scales down proportionally without changing the remote display mode</value></data>
   <data name="Set_ResAutoHost" xml:space="preserve"><value>Follow Host Native Resolution</value></data>
@@ -264,9 +264,9 @@
   <data name="Set_DisableEncryptionConfirm" xml:space="preserve"><value>Disable Anyway</value></data>
   <data name="Settings_CustomResLabel" xml:space="preserve"><value>Custom Resolution</value></data>
   <data name="Settings_CustomFpsLabel" xml:space="preserve"><value>Custom Frame Rate</value></data>
-  <data name="Settings_LangRestartNotice" xml:space="preserve"><value>Language saved, restarting Osmium to apply changes...</value></data>
+  <data name="Settings_LangRestartNotice" xml:space="preserve"><value>Language saved, restarting Osmium Plus to apply changes...</value></data>
   <data name="Settings_LangRestartPendingTitle" xml:space="preserve"><value>Restart After Remote Session</value></data>
-  <data name="Settings_LangRestartPendingMsg" xml:space="preserve"><value>A remote session is currently active. Your language choice has been saved and Osmium will exit and restart automatically after the remote session ends.</value></data>
+  <data name="Settings_LangRestartPendingMsg" xml:space="preserve"><value>A remote session is currently active. Your language choice has been saved and Osmium Plus will exit and restart automatically after the remote session ends.</value></data>
   <data name="Gamepad_HeaderTitle" xml:space="preserve"><value>Gamepad Mapper</value></data>
   <data name="Gamepad_RefreshBtn" xml:space="preserve"><value>Refresh</value></data>
   <data name="Gamepad_RowSelect" xml:space="preserve"><value>Controller</value></data>
@@ -377,14 +377,14 @@
   <data name="Dialog_DefaultPeerName" xml:space="preserve"><value>Remote Peer</value></data>
   <data name="Common_On" xml:space="preserve"><value>On</value></data>
   <data name="Common_Off" xml:space="preserve"><value>Off</value></data>
-  <data name="Startup_ErrorCaption" xml:space="preserve"><value>Osmium Startup Error</value></data>
-  <data name="Startup_ErrorTitleFmt" xml:space="preserve"><value>Osmium failed to start - {0}</value></data>
+  <data name="Startup_ErrorCaption" xml:space="preserve"><value>Osmium Plus Startup Error</value></data>
+  <data name="Startup_ErrorTitleFmt" xml:space="preserve"><value>Osmium Plus failed to start - {0}</value></data>
   <data name="Startup_CrashLogSavedFmt" xml:space="preserve"><value>Crash log saved to:</value></data>
-  <data name="Crash_ErrorCaption" xml:space="preserve"><value>Osmium Error</value></data>
-  <data name="Crash_ErrorTitleFmt" xml:space="preserve"><value>Osmium encountered an error ({0})</value></data>
+  <data name="Crash_ErrorCaption" xml:space="preserve"><value>Osmium Plus Error</value></data>
+  <data name="Crash_ErrorTitleFmt" xml:space="preserve"><value>Osmium Plus encountered an error ({0})</value></data>
   <data name="Crash_InnerExceptionFmt" xml:space="preserve"><value>Inner error: {0}: {1}</value></data>
   <data name="Update_WindowTitle" xml:space="preserve"><value>What's new</value></data>
-  <data name="Update_TitleFmt" xml:space="preserve"><value>Osmium {0} is available</value></data>
+  <data name="Update_TitleFmt" xml:space="preserve"><value>Osmium Plus {0} is available</value></data>
   <data name="Update_NoNotes" xml:space="preserve"><value>A new version is available.</value></data>
   <data name="Update_DownloadInstaller" xml:space="preserve"><value>Download installer</value></data>
   <data name="Update_DownloadPortable" xml:space="preserve"><value>Download portable ZIP</value></data>
@@ -641,7 +641,7 @@
   <data name="Set_ShowLocalDeviceDesc" xml:space="preserve"><value>When off, other devices are shown directly; this device is still shown if no other devices are available</value></data>
   <data name="Set_DevicesSectionTitle" xml:space="preserve"><value>Signed-In Account Devices</value></data>
   <data name="Set_DevicesLoginPromptTitle" xml:space="preserve"><value>Not Signed In</value></data>
-  <data name="Set_DevicesLoginPromptDesc" xml:space="preserve"><value>Sign in to your Osmium account to manage sidebar visibility and sign out devices</value></data>
+  <data name="Set_DevicesLoginPromptDesc" xml:space="preserve"><value>Sign in to your Osmium Plus account to manage sidebar visibility and sign out devices</value></data>
   <data name="Set_DevicesEmpty" xml:space="preserve"><value>No signed-in devices found for this account</value></data>
   <data name="Set_DeviceThisTag" xml:space="preserve"><value>This Device</value></data>
   <data name="Set_DeviceSidebarToggleLabel" xml:space="preserve"><value>Sidebar</value></data>
@@ -654,7 +654,7 @@
   <data name="Acc_OtpSendCooldownFmt" xml:space="preserve"><value>Send Code - {0}s</value></data>
   <data name="Acc_OtpResendCooldownFmt" xml:space="preserve"><value>Resend - {0}s</value></data>
   <data name="Acc_ModeLoginDesc" xml:space="preserve"><value>Sign in with your existing email and password</value></data>
-  <data name="Acc_ModeRegisterDesc" xml:space="preserve"><value>Create a new Osmium account with email verification</value></data>
+  <data name="Acc_ModeRegisterDesc" xml:space="preserve"><value>Create a new Osmium Plus account with email verification</value></data>
   <data name="Acc_ModeResetDesc" xml:space="preserve"><value>Reset your account password via email verification</value></data>
   <data name="Set_DeviceRenameBtn" xml:space="preserve"><value>Rename</value></data>
   <data name="Set_DeviceRenameTitle" xml:space="preserve"><value>Rename Device</value></data>
@@ -714,7 +714,7 @@
   <data name="Host_RowNotifyOnConnect" xml:space="preserve"><value>Show Windows notification on remote connect</value></data>
   <data name="Host_RowNotifyOnConnectDesc" xml:space="preserve"><value>Display a native Windows bottom-right toast alert when a controller connects to this computer</value></data>
   <data name="Host_RowFlashTaskbarOnConnect" xml:space="preserve"><value>Highlight taskbar button red on remote connect</value></data>
-  <data name="Host_RowFlashTaskbarOnConnectDesc" xml:space="preserve"><value>Keep Osmium's taskbar button highlighted in solid red until you manually focus the window once or disconnect</value></data>
+  <data name="Host_RowFlashTaskbarOnConnectDesc" xml:space="preserve"><value>Keep Osmium Plus's taskbar button highlighted in solid red until you manually focus the window once or disconnect</value></data>
   <data name="Conn_BlockedWhileHost" xml:space="preserve"><value>Cannot control other devices while this computer is being remotely controlled</value></data>
   <data name="Conn_AlreadyControlling" xml:space="preserve"><value>This device is already open in another session window</value></data>
   <data name="Session_RouteRelay" xml:space="preserve"><value>Cloud Relay</value></data>
@@ -772,8 +772,8 @@
   <data name="Session_PrimaryDisplayTag" xml:space="preserve"><value>Primary</value></data>
   <data name="Session_NoDisplays" xml:space="preserve"><value>No displays detected</value></data>
   <data name="Acc_ModeQrLogin" xml:space="preserve"><value>QR Code Sign-In</value></data>
-  <data name="Acc_ModeQrLoginDesc" xml:space="preserve"><value>Scan with Osmium mobile app to sign in securely</value></data>
-  <data name="Acc_QrWaitingScan" xml:space="preserve"><value>Scan with Osmium mobile app</value></data>
+  <data name="Acc_ModeQrLoginDesc" xml:space="preserve"><value>Scan with Osmium Plus mobile app to sign in securely</value></data>
+  <data name="Acc_QrWaitingScan" xml:space="preserve"><value>Scan with Osmium Plus mobile app</value></data>
   <data name="Acc_QrScanned" xml:space="preserve"><value>Scanned — complete verification on phone</value></data>
   <data name="Acc_QrAwaitingConfirm" xml:space="preserve"><value>Confirm sign-in on your phone</value></data>
   <data name="Acc_QrExpired" xml:space="preserve"><value>QR code expired</value></data>
@@ -816,9 +816,9 @@
   <data name="Power_ErrUnsupported" xml:space="preserve"><value>Target device does not support remote power control or has no recorded NIC MAC address</value></data>
   <data name="Power_ErrCooldown" xml:space="preserve"><value>Power command sent too frequently; please wait a few seconds</value></data>
   <data name="Set_ServiceAutoStart" xml:space="preserve"><value>Register as system service (start before Windows sign-in)</value></data>
-  <data name="Set_ServiceAutoStartDesc" xml:space="preserve"><value>Run Osmium host automatically at boot via Windows Service before signing in, enabling lock-screen remote access and Wake-on-LAN readiness</value></data>
+  <data name="Set_ServiceAutoStartDesc" xml:space="preserve"><value>Run Osmium Plus host automatically at boot via Windows Service before signing in, enabling lock-screen remote access and Wake-on-LAN readiness</value></data>
   <data name="Set_ServiceAutoStartConfirmTitle" xml:space="preserve"><value>Enable Pre-Sign-In Service Auto-Start</value></data>
-  <data name="Set_ServiceAutoStartConfirmBody" xml:space="preserve"><value>Administrator permission is required to register Osmium as a Windows system service. Once enabled, your PC will come online automatically at the lock screen before sign-in and hand over smoothly after you sign in.</value></data>
+  <data name="Set_ServiceAutoStartConfirmBody" xml:space="preserve"><value>Administrator permission is required to register Osmium Plus as a Windows system service. Once enabled, your PC will come online automatically at the lock screen before sign-in and hand over smoothly after you sign in.</value></data>
   <data name="Set_ServiceAutoStartEnableBtn" xml:space="preserve"><value>Register &amp; Enable</value></data>
   <data name="Set_ServiceAutoStartFailedTitle" xml:space="preserve"><value>Service Auto-Start Setup Failed</value></data>
   <data name="Set_ServiceAutoStartFailedBody" xml:space="preserve"><value>Unable to register or update the Windows service. Please make sure administrator permission was granted and try again.</value></data>
@@ -891,7 +891,7 @@
   <data name="Acc_OAuthUnbindConfirmTitle" xml:space="preserve"><value>Unlink Account</value></data>
   <data name="Acc_OAuthUnbindConfirmBodyFmt" xml:space="preserve"><value>Unlink your {0} account? You will no longer be able to sign in with {0}.</value></data>
   <data name="Acc_MsgOAuthUnboundFmt" xml:space="preserve"><value>{0} account unlinked</value></data>
-  <data name="Acc_ErrOAuthAlreadyBound" xml:space="preserve"><value>This account is already linked to another Osmium account</value></data>
+  <data name="Acc_ErrOAuthAlreadyBound" xml:space="preserve"><value>This account is already linked to another Osmium Plus account</value></data>
   <data name="Acc_ErrOAuthProviderAlreadyBound" xml:space="preserve"><value>This sign-in method is already linked to your account</value></data>
   <data name="Tab_RemotePower" xml:space="preserve"><value>Remote Power</value></data>
   <data name="Power_SecLocalTitle" xml:space="preserve"><value>This PC Remote Power</value></data>
@@ -971,7 +971,7 @@
   <data name="QL_ErrGeneric" xml:space="preserve"><value>Operation failed. Please check the network and target computer status.</value></data>
   <data name="Acc_ModeLoginKey" xml:space="preserve"><value>Sign in with Login Key</value></data>
   <data name="Acc_ModeLoginKeyDesc" xml:space="preserve"><value>Use a generated login key to sign in quickly without password or 2FA</value></data>
-  <data name="Acc_LoginKeyDialogDesc" xml:space="preserve"><value>Enter a login key created on your desktop or mobile Osmium app.</value></data>
+  <data name="Acc_LoginKeyDialogDesc" xml:space="preserve"><value>Enter a login key created on your desktop or mobile Osmium Plus app.</value></data>
   <data name="Acc_LoginKeyInputLabel" xml:space="preserve"><value>Login Key</value></data>
   <data name="Acc_LoginKeyInputPlaceholder" xml:space="preserve"><value>Enter login key starting with osmk_</value></data>
   <data name="Acc_RowTwoFa" xml:space="preserve"><value>Two-Factor Authentication (2FA)</value></data>
@@ -1020,7 +1020,7 @@
   <data name="Acc_ErrTwoFaNotEnabled" xml:space="preserve"><value>Two-factor authentication is not enabled.</value></data>
   <data name="Acc_ErrLoginKeyInvalid" xml:space="preserve"><value>Invalid or revoked login key.</value></data>
   <data name="Acc_ErrLoginKeyLimit" xml:space="preserve"><value>Maximum limit of 10 login keys reached.</value></data>
-  <data name="Acc_ErrVersionUnsupported" xml:space="preserve"><value>This client version is no longer supported. Please update Osmium.</value></data>
+  <data name="Acc_ErrVersionUnsupported" xml:space="preserve"><value>This client version is no longer supported. Please update Osmium Plus.</value></data>
   <data name="About_RowVersion" xml:space="preserve"><value>Version</value></data>
   <data name="About_RowBuild" xml:space="preserve"><value>Build</value></data>
   <data name="About_RowCheckUpdate" xml:space="preserve"><value>Check for updates</value></data>
@@ -1105,7 +1105,7 @@
   <data name="Host_VddDriverReady" xml:space="preserve"><value>Installed and ready for wireless multi-display extension</value></data>
   <data name="Host_VddDriverMissing" xml:space="preserve"><value>Not installed; required to extend Windows desktop to phones and tablets</value></data>
   <data name="Host_VddDriverUninstallTitle" xml:space="preserve"><value>Uninstall Virtual Display Driver</value></data>
-  <data name="Host_VddDriverUninstallConfirm" xml:space="preserve"><value>Uninstall the Osmium virtual extended display driver? Active wireless extended displays will be disconnected first.</value></data>
+  <data name="Host_VddDriverUninstallConfirm" xml:space="preserve"><value>Uninstall the Osmium Plus virtual extended display driver? Active wireless extended displays will be disconnected first.</value></data>
   <data name="Tab_Advanced" xml:space="preserve"><value>Advanced</value></data>
   <data name="Adv_EnableTitle" xml:space="preserve"><value>Enable Advanced Settings</value></data>
   <data name="Adv_ResetTitle" xml:space="preserve"><value>Reset Parameters</value></data>
@@ -1154,10 +1154,10 @@
   <data name="Adv_WarnConfirmCountdownFmt" xml:space="preserve"><value>Please read the warning ({0}s)</value></data>
   <data name="Adv_WarnConfirmReady" xml:space="preserve"><value>I Understand the Risks, Enable</value></data>
   <data name="Host_RowPopupWindowOnConnect" xml:space="preserve"><value>Pop up app window on remote connect</value></data>
-  <data name="Host_RowPopupWindowOnConnectDesc" xml:space="preserve"><value>Automatically restore and show the Osmium main window whenever this computer is remotely controlled (off by default)</value></data>
+  <data name="Host_RowPopupWindowOnConnectDesc" xml:space="preserve"><value>Automatically restore and show the Osmium Plus main window whenever this computer is remotely controlled (off by default)</value></data>
   <data name="Host_RowPopupWindowOnlyNonSameAccount" xml:space="preserve"><value>Skip popup for same-account connections</value></data>
   <data name="Host_RowPopupWindowOnlyNonSameAccountDesc" xml:space="preserve"><value>Do not pop up the app window when a device signed into the same account connects; only pop up for other users</value></data>
-  <data name="Acc_ClientUpdateRequiredTitle" xml:space="preserve"><value>Update Osmium to sign in</value></data>
+  <data name="Acc_ClientUpdateRequiredTitle" xml:space="preserve"><value>Update Osmium Plus to sign in</value></data>
   <data name="Acc_OpenReleasesBtn" xml:space="preserve"><value>Open downloads</value></data>
   <data name="Nav_PortMapping" xml:space="preserve"><value>Port Mapping</value></data>
   <data name="Peer_UploadFilesAction" xml:space="preserve"><value>Upload files</value></data>
@@ -1219,7 +1219,7 @@
   <data name="FileTransfer_Saved" xml:space="preserve"><value>Saved</value></data>
   <data name="FileTransfer_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
   <data name="FileTransfer_DirectDisconnected" xml:space="preserve"><value>The direct P2P link disconnected.</value></data>
-  <data name="FileTransfer_UpdateRemote" xml:space="preserve"><value>Update Osmium on the remote device to use this page.</value></data>
+  <data name="FileTransfer_UpdateRemote" xml:space="preserve"><value>Update Osmium Plus on the remote device to use this page.</value></data>
   <data name="FileTransfer_TransferDenied" xml:space="preserve"><value>The file transfer permission or direction is restricted.</value></data>
   <data name="FileTransfer_DestinationUnavailable" xml:space="preserve"><value>Unable to access the destination path.</value></data>
   <data name="FileTransfer_SourceUnavailable" xml:space="preserve"><value>The source file changed or could not be read.</value></data>
@@ -1318,21 +1318,21 @@
   <data name="PortMapping_ApprovalMessageFmt" xml:space="preserve"><value>{0} is requesting access to {1} through this computer.</value></data>
   <data name="Announcement_Important" xml:space="preserve"><value>Important announcement</value></data>
   <data name="Announcement_System" xml:space="preserve"><value>System announcement</value></data>
-  <data name="Announcement_TitleFmt" xml:space="preserve"><value>Osmium - {0}</value></data>
+  <data name="Announcement_TitleFmt" xml:space="preserve"><value>Osmium Plus - {0}</value></data>
   <data name="Announcement_CountdownFmt" xml:space="preserve"><value>Read this important announcement. You can close it in {0}s.</value></data>
   <data name="Announcement_CountdownEnded" xml:space="preserve"><value>The countdown has ended. You can close the announcement now.</value></data>
   <data name="Announcement_CloseCountdownFmt" xml:space="preserve"><value>Close ({0}s)</value></data>
   <data name="Announcement_Acknowledge" xml:space="preserve"><value>Got it</value></data>
-  <data name="About_ProductFamily" xml:space="preserve"><value>OsmiumRemote</value></data>
+  <data name="About_ProductFamily" xml:space="preserve"><value>Osmium Plus</value></data>
   <data name="App_Name" xml:space="preserve"><value>Osmium Plus</value></data>
-  <data name="About_OsmiumRepository" xml:space="preserve"><value>OsmiumRemote/Osmium</value></data>
+  <data name="About_OsmiumRepository" xml:space="preserve"><value>Solitudeit/Osmium</value></data>
   <data name="About_WebProject" xml:space="preserve"><value>Osmium Web</value></data>
   <data name="About_WebRepository" xml:space="preserve"><value>OsmiumRemote/OsmiumWeb</value></data>
   <data name="About_PlatformWeb" xml:space="preserve"><value>Web</value></data>
   <data name="About_PlatformWindows" xml:space="preserve"><value>Windows</value></data>
   <data name="About_PlatformAndroid" xml:space="preserve"><value>Android</value></data>
   <data name="About_PlatformMac" xml:space="preserve"><value>macOS</value></data>
-  <data name="About_Copyright" xml:space="preserve"><value>A project of Osmium Dev Team &amp; CodeCubist © All rights reserved.</value></data>
+  <data name="About_Copyright" xml:space="preserve"><value>Osmium Plus by Solitudeit · Based on Osmium (MIT License · Copyright © 2026 Dev. CodeCubist)</value></data>
   <data name="Settings_MegabytesFmt" xml:space="preserve"><value>{0} MB</value></data>
   <data name="Settings_FrameRateFmt" xml:space="preserve"><value>{0} FPS</value></data>
   <data name="Settings_HostBitrateFmt" xml:space="preserve"><value>{0:F0} Mbps</value></data>
@@ -1341,7 +1341,7 @@
   <data name="Codec_HEVC" xml:space="preserve"><value>HEVC</value></data>
   <data name="Codec_AV1" xml:space="preserve"><value>AV1</value></data>
   <data name="Settings_FrameRateRangeFmt" xml:space="preserve"><value>FPS ({0}–{1})</value></data>
-  <data name="Session_WindowTitleFmt" xml:space="preserve"><value>Osmium - {0}</value></data>
+  <data name="Session_WindowTitleFmt" xml:space="preserve"><value>Osmium Plus - {0}</value></data>
   <data name="Session_CtrlAltDel" xml:space="preserve"><value>Ctrl+Alt+Del</value></data>
   <data name="ExtDisplay_NumberFmt" xml:space="preserve"><value>Display #{0}</value></data>
   <data name="ExtDisplay_OutputFmt" xml:space="preserve"><value>{0} × {1} · {2} Hz · {3}</value></data>
@@ -1359,10 +1359,10 @@
   <data name="Tray_OpenDownloadFolder" xml:space="preserve"><value>Open Download Folder</value></data>
   <data name="Tray_ActiveUtilityCountFmt" xml:space="preserve"><value>Active background tunnels: {0}</value></data>
   <data name="Tray_DisconnectAllUtility" xml:space="preserve"><value>Disconnect All Background Tunnels</value></data>
-  <data name="Tray_CloseToTrayTipTitle" xml:space="preserve"><value>Osmium is running in the tray</value></data>
-  <data name="Tray_CloseToTrayTipBody" xml:space="preserve"><value>Osmium stays in the background for unattended remote access, file transfer, and port forwarding. Right-click the tray icon to exit.</value></data>
+  <data name="Tray_CloseToTrayTipTitle" xml:space="preserve"><value>Osmium Plus is running in the tray</value></data>
+  <data name="Tray_CloseToTrayTipBody" xml:space="preserve"><value>Osmium Plus stays in the background for unattended remote access, file transfer, and port forwarding. Right-click the tray icon to exit.</value></data>
   <data name="Set_StartMinimizedToTray" xml:space="preserve"><value>Start minimized to tray</value></data>
-  <data name="Set_StartMinimizedToTrayDesc" xml:space="preserve"><value>Hide the main window directly to the system tray when Osmium starts.</value></data>
+  <data name="Set_StartMinimizedToTrayDesc" xml:space="preserve"><value>Hide the main window directly to the system tray when Osmium Plus starts.</value></data>
   <data name="Set_FileTransferReceivedDir" xml:space="preserve"><value>Received files folder</value></data>
   <data name="Set_FileTransferReceivedDirFallbackFmt" xml:space="preserve"><value>{0} (fallback: configured path {1} is not writable)</value></data>
   <data name="Set_OpenFolder" xml:space="preserve"><value>Open Folder</value></data>
@@ -1370,8 +1370,8 @@
   <data name="Set_ResetDefault" xml:space="preserve"><value>Reset Default</value></data>
   <data name="FileTransfer_ConnectingAuxFmt" xml:space="preserve"><value>Connecting background file channel to {0}...</value></data>
   <data name="FileTransfer_ConnectedRelayFmt" xml:space="preserve"><value>Connected to {0} via Cloud Relay (auto-limited to 1 concurrent file)</value></data>
-  <data name="FileTransfer_PeerUpgradeRequired" xml:space="preserve"><value>The remote host is running an older Osmium version. Upgrade it to enable headless file transfer and UDP forwarding.</value></data>
-  <data name="PortMapping_ErrorUdpUnsupported" xml:space="preserve"><value>The remote host is running an older Osmium version that does not support UDP port forwarding. Please upgrade it.</value></data>
+  <data name="FileTransfer_PeerUpgradeRequired" xml:space="preserve"><value>The remote host is running an older Osmium Plus version. Upgrade it to enable headless file transfer and UDP forwarding.</value></data>
+  <data name="PortMapping_ErrorUdpUnsupported" xml:space="preserve"><value>The remote host is running an older Osmium Plus version that does not support UDP port forwarding. Please upgrade it.</value></data>
   <data name="PortMapping_ConnectingAux" xml:space="preserve"><value>Connecting background port forwarding channel...</value></data>
   <data name="PortMapping_ReadyHeadless" xml:space="preserve"><value>Enable any rule to automatically open a background tunnel (no remote screen required)</value></data>
   <data name="PortMapping_Protocol" xml:space="preserve"><value>Protocol</value></data>

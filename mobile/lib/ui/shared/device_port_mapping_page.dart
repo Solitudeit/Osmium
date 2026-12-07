@@ -89,7 +89,7 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
       setState(() {
         _connecting = false;
         _error = res.error == DeviceAuxSessionManager.peerUpgradeRequiredCode
-            ? '对端 Osmium 版本过低，请升级电脑端以支持无画面端口转发与 UDP 转发。'
+            ? '对端 Osmium Plus 版本过低，请升级电脑端以支持无画面端口转发与 UDP 转发。'
             : res.error;
       });
       return false;

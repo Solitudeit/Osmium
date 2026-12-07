@@ -326,7 +326,7 @@ class _QrLoginConfirmPageState extends ConsumerState<QrLoginConfirmPage> {
             ),
             const SizedBox(height: 16),
             MiuixText(
-              pc.deviceName.isNotEmpty ? pc.deviceName : 'Osmium PC',
+              pc.deviceName.isNotEmpty ? pc.deviceName : 'Osmium Plus PC',
               style: theme.textStyles.title3.copyWith(
                 fontWeight: FontWeight.w600,
               ),

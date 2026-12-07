@@ -377,7 +377,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get securityCheck => '安全验证';
 
   @override
-  String get scanTheQrCodeShownInTheOsmiumDesktopApp => '请扫描Osmium电脑端登录二维码';
+  String get scanTheQrCodeShownInTheOsmiumDesktopApp => '请扫描Osmium Plus电脑端登录二维码';
 
   @override
   String get cameraAccessIsRequiredToScanQrCodes => '需要相机权限以扫描二维码';
@@ -448,7 +448,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String updateAvailableTitle(Object version) {
-    return 'Osmium $version 已发布';
+    return 'Osmium Plus $version 已发布';
   }
 
   @override
@@ -1084,7 +1084,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String completeProviderAuthInBrowser(Object provider) {
-    return '请在浏览器中完成$provider登录授权，完成后将自动返回Osmium。';
+    return '请在浏览器中完成$provider登录授权，完成后将自动返回Osmium Plus。';
   }
 
   @override
@@ -1371,7 +1371,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aLoginKeyLetsYouSignInToOsmiumWithoutAPasswordOr =>
-      '使用登录密钥可免密码与两步验证快捷登录Osmium。';
+      '使用登录密钥可免密码与两步验证快捷登录Osmium Plus。';
 
   @override
   String get noLoginKeysYet => '暂未创建登录密钥';
@@ -1423,7 +1423,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remove2 => '确认移除';
 
   @override
-  String get osmiumUser => 'Osmium用户';
+  String get osmiumUser => 'Osmium Plus用户';
 
   @override
   String get noEmailBound => '未绑定邮箱';
@@ -1696,7 +1696,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get thisAccountIsAlreadyLinkedToAnotherOsmiumAccount =>
-      '该账号已绑定其他Osmium账号';
+      '该账号已绑定其他Osmium Plus账号';
 
   @override
   String get thisAccountIsAlreadyLinkedToThatPlatform => '当前账号已绑定该平台';
@@ -1772,7 +1772,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tooManyAttemptsTryAgainLater => '操作过于频繁，请稍后再试';
 
   @override
-  String get signInToYourOsmiumAccountFirst => '请先登录Osmium账号';
+  String get signInToYourOsmiumAccountFirst => '请先登录Osmium Plus账号';
 
   @override
   String get theVerificationAddressHasAnUnexpectedDomainReque =>
@@ -2120,7 +2120,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String savedFilesToOsmiumFolder(Object count) {
-    return '已保存 $count 个文件到「文件」中的 OsmiumReceived';
+    return '已保存 $count 个文件到「文件」中的 Osmium Plus';
   }
 
   @override
