@@ -1,0 +1,105 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v1.3.0-plus.1)
+        required: true
+        type: string
+        default: v1.3.0-plus.1
+      release_name:
+        description: Release title
+        required: true
+        type: string
+        default: Osmium Plus v1.3.0-plus.1
+      windows_run_id:
+        description: Workflow run ID of Build and Package
+        required: true
+        type: string
+      mobile_run_id:
+        description: Workflow run ID of Build Mobile (release-signed)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified Windows and Android artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          WIN_RUN: ${{ inputs.windows_run_id }}
+          MOB_RUN: ${{ inputs.mobile_run_id }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p raw/win-inst raw/win-port raw/android stage
+
+          gh run download "$WIN_RUN" --repo "$REPO" --pattern "Osmium-Plus-Installer-win-x64-*" --dir raw/win-inst
+          gh run download "$WIN_RUN" --repo "$REPO" --pattern "Osmium-Plus-Portable-win-x64-*" --dir raw/win-port
+          gh run download "$MOB_RUN" --repo "$REPO" --pattern "Osmium-Plus-Mobile-Android-*" --dir raw/android
+
+          exe_src=$(find raw/win-inst -type f -name "*.exe" | head -n 1)
+          zip_src=$(find raw/win-port -type f -name "*.zip" | head -n 1)
+          apk_src=$(find raw/android -type f -name "*.apk" ! -name "*-test.apk" | head -n 1)
+
+          if [ -z "$exe_src" ] || [ -z "$zip_src" ] || [ -z "$apk_src" ]; then
+            echo "::error::Missing expected release artifact(s)"
+            find raw -maxdepth 3 -type f
+            exit 1
+          fi
+
+          cp "$exe_src" "stage/OsmiumPlus-Setup-${TAG}-win-x64.exe"
+          cp "$zip_src" "stage/OsmiumPlus-Portable-${TAG}-win-x64.zip"
+          cp "$apk_src" "stage/OsmiumPlus-Android-${TAG}.apk"
+
+          (cd stage && sha256sum *.exe *.zip *.apk > SHA256SUMS.txt)
+          ls -lh stage
+          cat stage/SHA256SUMS.txt
+
+      - name: Create and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.release_name }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<EOF
+          ## ${TITLE}
+
+          基于 Osmium v1.3.0 的增强发行版，主打 **Windows 无人值守被控端 + Android 移动端协同**，支持无画面文件传输与 TCP/UDP 端口转发。
+
+          ### 主要新增与优化
+          - **独立包名与正式签名**：Android 端使用独立包名 \`com.solitudeit.osmium_plus\` 与固定正式发布签名（证书 SHA-256：\`87:8F:9B:F9:D3:1B:FD:80:E5:09:C5:A1:C1:2A:2E:D8:A2:27:FB:DD:62:E0:97:93:AD:D9:03:62:AA:3A:FC:D7\`），**可与原版 Osmium 共存，无需卸载原版**，且后续版本支持直接覆盖升级。
+          - **Windows 无人值守默认体验**：安装默认优先非系统盘 \`D:\Osmium Plus\`（自动回退用户目录）、默认勾选开机自启与系统服务、托盘常驻与“打开下载目录”快捷入口。
+          - **双向文件传输（无画面直连 + 远程画面侧边栏双入口）**：
+            - 同账号支持「此电脑」全盘只读浏览（简洁目录与盘符列表，无远程删除/重命名风险），访客自动限制在 \`Download\` 沙箱；
+            - 支持 \`.part\` 断点续传、Android 流式低内存读写（\`content://\` 64KB 分块 + 系统分享直传）、直连与云中继全链路传输。
+          - **无人值守 TCP + UDP 端口转发**：
+            - 同账号免弹窗自动放行，支持 LAN 目标与 \`0.0.0.0\` 监听（切网自动切断保护），UDP 经独立 \`UdpTunnel (0x53)\` 帧绕过 KCP 低延迟转发；
+            - Android 端接入 \`specialUse\` 前台保活服务与通知栏“断开所有通道”。
+
+          ### 安装包说明
+          - \`OsmiumPlus-Setup-${TAG}-win-x64.exe\`：Windows 10/11 (x64) 安装包
+          - \`OsmiumPlus-Portable-${TAG}-win-x64.zip\`：Windows 10/11 (x64) 绿色便携版
+          - \`OsmiumPlus-Android-${TAG}.apk\`：Android 正式签名通用包（含 \`arm64-v8a\` 与 \`x86_64\`；首次从测试签名切换请先卸载旧测试版，之后均可直接覆盖升级）
+          EOF
+
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$REPO" stage/* --clobber
+            gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file release-notes.md
+          else
+            gh release create "$TAG" --repo "$REPO" stage/* \
+              --target "$TARGET_SHA" \
+              --title "$TITLE" \
+              --notes-file release-notes.md
+          fi
