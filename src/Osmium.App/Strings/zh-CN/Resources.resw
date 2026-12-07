@@ -129,6 +129,8 @@
   <data name="Host_RowAudio" xml:space="preserve"><value>传输系统声音</value></data>
   <data name="Host_RowInput" xml:space="preserve"><value>允许远端键鼠与手柄操作</value></data>
   <data name="Host_RowCursor" xml:space="preserve"><value>采集本地鼠标指针</value></data>
+  <data name="Host_RowWakeDisplayOnConnect" xml:space="preserve"><value>远程连入时自动唤醒显示器</value></data>
+  <data name="Host_RowWakeDisplayOnConnectDesc" xml:space="preserve"><value>当物理显示器处于息屏待机状态时，在建立远控会话时自动点亮屏幕并在会话期间保持常亮</value></data>
   <data name="Host_AllowPrivacyScreen" xml:space="preserve"><value>允许远程开启隐私屏</value></data>
   <data name="Host_PrivacyScreenExitHint" xml:space="preserve"><value>本机按Ctrl+Alt+Shift+P退出隐私屏</value></data>
   <data name="Host_PrivacyWallpaper" xml:space="preserve"><value>隐私屏壁纸</value></data>

@@ -196,6 +196,9 @@ class MainActivity : FlutterActivity() {
                     val info = packageManager.getPackageInfo(packageName, 0)
                     result.success(PackageInfoCompat.getLongVersionCode(info))
                 }
+                "getAndroidSdkInt" -> {
+                    result.success(Build.VERSION.SDK_INT)
+                }
                 "getDeviceBrandModel" -> {
                     result.success(resolveDeviceBrandModel())
                 }

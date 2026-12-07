@@ -121,7 +121,8 @@ namespace osmium::mobile
         uint16_t width,
         uint16_t height,
         uint8_t colorFlags,
-        size_t minInputBytes)
+        size_t minInputBytes,
+        bool isKeyFrame)
     {
         if (!m_Window || width == 0 || height == 0) return false;
 
@@ -136,6 +137,11 @@ namespace osmium::mobile
             return true;
         }
 
+        if (!isKeyFrame)
+        {
+            m_WaitForKeyFrame.store(true, std::memory_order_relaxed);
+            return false;
+        }
         DestroyCodecLocked();
 
         const char* mime = CodecMimeFromId(codecId);
@@ -166,6 +172,9 @@ namespace osmium::mobile
             if (profile <= 1)
             {
                 AMediaFormat_setInt32(fmt, AMEDIAFORMAT_KEY_MAX_INPUT_SIZE, maxInputSize);
+            }
+            if (profile <= 1 || isHdr)
+            {
                 // Explicitly tag surface dataspace so SDR<->HDR transitions configure
                 // BT.2020 PQ (6/6) or BT.709 SDR (1/3) cleanly without washed-out grey output.
                 AMediaFormat_setInt32(fmt, "color-standard", isHdr ? 6 : 1);
@@ -205,7 +214,7 @@ namespace osmium::mobile
 
         bool configured = false;
         int usedProfile = -1;
-        const int startProfile = m_ForceStandardMode ? 1 : 0;
+        const int startProfile = (m_ForceStandardMode || isHdr) ? 1 : 0;
         for (int profile = startProfile; profile <= 2; ++profile)
         {
             if (tryConfigure(profile))
@@ -344,7 +353,8 @@ namespace osmium::mobile
         if (frame.payload.empty()) return 0;
 
         std::lock_guard<std::mutex> lock(m_Mutex);
-        if (!EnsureConfiguredLocked(frame.codecId, frame.width, frame.height, frame.colorFlags, frame.payload.size()))
+        if (!EnsureConfiguredLocked(frame.codecId, frame.width, frame.height, frame.colorFlags,
+                                     frame.payload.size(), frame.isKeyFrame))
         {
             return 0;
         }

@@ -51,8 +51,11 @@ namespace osmium
 
         void SetHdrRequested(bool hdr)
         {
-            m_WantHdr.store(hdr);
-            m_ForceHdrRefresh.store(true);
+            if (m_WantHdr.exchange(hdr) != hdr)
+            {
+                m_ForceHdrRefresh.store(true);
+                m_NeedsRepaint.store(true);
+            }
         }
 
         void SetOverlayVisible(bool visible) { m_ShowOverlay.store(visible); }
@@ -173,6 +176,9 @@ namespace osmium
         std::atomic<bool> m_ForceHdrRefresh{false};
         bool m_SwapChainIsHdr = false;
         bool m_ClientOutputIsHdr = false;
+        bool m_HdrOutputRejected = false;
+        HMONITOR m_ClientHdrMonitor = nullptr;
+        uint64_t m_NextSwapChainResizeMs = 0;
         float m_ClientSdrWhiteScale = 1.0f;
         uint64_t m_LastClientHdrQueryMs = 0;
         bool m_LastSrcHdr = false;

@@ -13,8 +13,8 @@
   #define OutputArchSuffix ""
 #endif
 #define AppName       "Osmium Plus"
-#define AppVersion    "1.3.0.3"
-#define AppVersionNum "1.3.0.3"
+#define AppVersion    "1.3.1.1"
+#define AppVersionNum "1.3.1.1"
 #define AppPublisher  "Solitudeit (Osmium Plus)"
 #define AppExe        "Osmium.exe"
 #define AppId         "{{D84B93F2-6C1E-4A95-8B27-5E3C1094F6A2}"
@@ -517,12 +517,14 @@ begin
   Upgrade := IsUpgradeInstall;
   if Upgrade then
   begin
-    if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}') then
+    if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Osmium') or
+       RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}') then
       WizardSelectTasks('autostart')
     else
       WizardSelectTasks('!autostart');
 
-    if RegQueryDWordValue(HKLM, 'SOFTWARE\Osmium\ServiceAutoStart', 'Enabled', BootVal) and (BootVal <> 0) then
+    if (RegQueryDWordValue(HKLM, 'SOFTWARE\Osmium', 'ServiceAutoStart', BootVal) and (BootVal <> 0)) or
+       (RegQueryDWordValue(HKLM, 'SOFTWARE\Osmium\ServiceAutoStart', 'Enabled', BootVal) and (BootVal <> 0)) then
       WizardSelectTasks('bootservice')
     else if GetPreviousData('bootservice', '') = '0' then
       WizardSelectTasks('!bootservice')
@@ -540,7 +542,10 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and GAutoStartTaskInitialized and (not IsTaskSelected('autostart')) then
+  begin
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Osmium');
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}');
+  end;
 end;
 
 procedure InitializeUninstallProgressForm;
@@ -569,5 +574,8 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
+  begin
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Osmium');
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', '{#AppName}');
+  end;
 end;

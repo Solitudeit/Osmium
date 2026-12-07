@@ -13,11 +13,13 @@ namespace osmium::video
         int fps;
     };
 
-    // WAN keeps the user's resolution; bitrate alone adapts to the path.
     inline constexpr WanVideoProfile kWanVideoProfiles[] = {
+        {2600, 1280, 720, 30},
+        {6000, 1920, 1080, 60},
+        {11000, 2560, 1440, 90},
         {0, 0, 0, 0},
     };
-    inline constexpr int kWanFullProfile = 0;
+    inline constexpr int kWanFullProfile = sizeof(kWanVideoProfiles) / sizeof(kWanVideoProfiles[0]) - 1;
     inline constexpr int kWanMinBitrateKbps = 500;
 
     constexpr int DecreaseWanBitrateKbps(int bitrateKbps, int percent)
@@ -175,7 +177,9 @@ namespace osmium::video
         constexpr void ScheduleNext(uint64_t nowUs, uint64_t wireBytes, uint64_t rateKbps)
         {
             const uint64_t spacingUs = (wireBytes * 8000 + rateKbps - 1) / rateKbps;
-            nextSendUs = nowUs + (std::max)(uint64_t{80}, spacingUs);
+            const uint64_t creditUs = (std::min)(uint64_t{6000}, uint64_t{3 * 1200 * 8000} / rateKbps);
+            const uint64_t earliestUs = nowUs - (std::min)(nowUs, creditUs);
+            nextSendUs = (std::max)(earliestUs, nextSendUs) + (std::max)(uint64_t{80}, spacingUs);
         }
     };
 }

@@ -673,7 +673,9 @@ public sealed partial class AccountService : IDisposable
                 SavePersistedSession();
                 sessionUpdated = true;
             }
-            else if (raw.StatusCode == 403)
+            else if (raw.StatusCode == 403 &&
+                     (parsed.Code == OsmiumErrorCode.Forbidden ||
+                      parsed.Code == OsmiumErrorCode.AccountAuthRequired))
             {
                 clearSessionOnForbidden = true;
             }

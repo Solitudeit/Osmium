@@ -778,7 +778,10 @@ class AccountService {
       );
       final status = resp.statusCode ?? 0;
       if (status == 403) {
-        if (_session?.stoken == cur.stoken) {
+        final body = resp.data;
+        final isGenuineAuthRejection =
+            body is Map<String, dynamic> && body['ok'] == false;
+        if (isGenuineAuthRejection && _session?.stoken == cur.stoken) {
           await clearSession();
         }
         return AccountApiResult(

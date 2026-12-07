@@ -152,6 +152,40 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
             return rotation == DXGI_MODE_ROTATION_ROTATE90 || rotation == DXGI_MODE_ROTATION_ROTATE270;
         }
 
+        constexpr DXGI_MODE_ROTATION ResolveDuplicationRotation(
+            DXGI_MODE_ROTATION duplication, DXGI_MODE_ROTATION output, DXGI_MODE_ROTATION desktopMode,
+            UINT frameWidth, UINT frameHeight, UINT desktopWidth, UINT desktopHeight)
+        {
+            auto preferred = duplication == DXGI_MODE_ROTATION_UNSPECIFIED ? output : duplication;
+            if (preferred <= DXGI_MODE_ROTATION_IDENTITY && desktopMode > DXGI_MODE_ROTATION_IDENTITY)
+                preferred = desktopMode;
+
+            // Keep the supported rotation that maps the actual texture to the logical desktop.
+            // The dimensions can distinguish a quarter turn from identity, but not a 90 from a 270.
+            for (const auto rotation : {preferred, output, desktopMode, DXGI_MODE_ROTATION_IDENTITY})
+            {
+                if (rotation < DXGI_MODE_ROTATION_IDENTITY || rotation > DXGI_MODE_ROTATION_ROTATE270)
+                    continue;
+
+                const bool swap = RotationSwapsAxes(rotation);
+                if ((swap ? frameHeight : frameWidth) == desktopWidth &&
+                    (swap ? frameWidth : frameHeight) == desktopHeight)
+                {
+                    return rotation;
+                }
+            }
+            return DXGI_MODE_ROTATION_UNSPECIFIED;
+        }
+
+        static_assert(ResolveDuplicationRotation(DXGI_MODE_ROTATION_IDENTITY, DXGI_MODE_ROTATION_ROTATE90,
+            DXGI_MODE_ROTATION_UNSPECIFIED, 1600, 2560, 2560, 1600) == DXGI_MODE_ROTATION_ROTATE90);
+        static_assert(ResolveDuplicationRotation(DXGI_MODE_ROTATION_UNSPECIFIED, DXGI_MODE_ROTATION_UNSPECIFIED,
+            DXGI_MODE_ROTATION_UNSPECIFIED, 1600, 2560, 2560, 1600) == DXGI_MODE_ROTATION_UNSPECIFIED);
+        static_assert(ResolveDuplicationRotation(DXGI_MODE_ROTATION_ROTATE270, DXGI_MODE_ROTATION_ROTATE270,
+            DXGI_MODE_ROTATION_UNSPECIFIED, 2560, 1600, 2560, 1600) == DXGI_MODE_ROTATION_IDENTITY);
+        static_assert(ResolveDuplicationRotation(DXGI_MODE_ROTATION_ROTATE180, DXGI_MODE_ROTATION_IDENTITY,
+            DXGI_MODE_ROTATION_UNSPECIFIED, 1600, 2560, 1600, 2560) == DXGI_MODE_ROTATION_ROTATE180);
+
         bool ReadDesktopMode(const wchar_t* name, DEVMODEW& mode)
         {
             mode = {};
@@ -401,8 +435,10 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
         m_DeviceName.clear();
         SetCaptureCursor(captureCursor);
 
+        const bool secureDesktop = targetDeviceName.empty() &&
+            (HostSystemAgent::IsSessionLocked() || HostSystemAgent::IsInputDesktopSecure());
         const bool forceGdi = (GetAdvancedTuning().hostCaptureMode.load(std::memory_order_relaxed) == 1);
-        if (!forceGdi && InitDuplication())
+        if (!secureDesktop && !forceGdi && InitDuplication())
         {
             OSM_LOG_INFO("HostCapture initialized DXGI Desktop Duplication on display %d (%dx%d)",
                          m_DisplayIndex, m_Width, m_Height);
@@ -1275,20 +1311,22 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
 
         DXGI_OUTDUPL_DESC duplicationDesc{};
         m_Duplication->GetDesc(&duplicationDesc);
-        m_DuplicationRotation = duplicationDesc.Rotation == DXGI_MODE_ROTATION_UNSPECIFIED
-            ? targetDesc.Rotation : duplicationDesc.Rotation;
+        m_ReportedDuplicationRotation = duplicationDesc.Rotation;
+        m_OutputRotation = targetDesc.Rotation;
         const bool hasDesktopMode = ReadDesktopMode(m_DeviceName.c_str(), m_DuplicationDisplayMode);
-        if (hasDesktopMode && m_DuplicationRotation <= DXGI_MODE_ROTATION_IDENTITY &&
-            (m_DuplicationDisplayMode.dmFields & DM_DISPLAYORIENTATION) &&
-            m_DuplicationDisplayMode.dmDisplayOrientation >= DMDO_90 &&
-            m_DuplicationDisplayMode.dmDisplayOrientation <= DMDO_270)
-        {
-            m_DuplicationRotation = static_cast<DXGI_MODE_ROTATION>(
-                m_DuplicationDisplayMode.dmDisplayOrientation + DXGI_MODE_ROTATION_IDENTITY);
-        }
         m_LastDisplayModeCheckMs = NowMillis();
-        m_DesktopRect = hasDesktopMode ? DesktopBounds(m_DuplicationDisplayMode) : targetDesc.DesktopCoordinates;
-        if (!hasDesktopMode) m_DuplicationDisplayMode = {};
+        if (hasDesktopMode)
+        {
+            m_DesktopRect = DesktopBounds(m_DuplicationDisplayMode);
+        }
+        else
+        {
+            m_DuplicationDisplayMode = {};
+            MONITORINFO monitor{};
+            monitor.cbSize = sizeof(monitor);
+            m_DesktopRect = targetDesc.Monitor && GetMonitorInfoW(targetDesc.Monitor, &monitor)
+                ? monitor.rcMonitor : targetDesc.DesktopCoordinates;
+        }
         m_Width = std::max<int>(1, m_DesktopRect.right - m_DesktopRect.left);
         m_Height = std::max<int>(1, m_DesktopRect.bottom - m_DesktopRect.top);
 
@@ -1981,7 +2019,7 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
     }
 
     bool HostCapture::CaptureNextFrame(CapturedFrame& outFrame, int initialWaitMs, bool preferPqHdr,
-                                       const std::atomic<bool>* privacyScreenActive)
+                                       const std::atomic<bool>* privacyScreenActive, int cachedFrameWaitMs)
     {
         // [PATCH] 诊断：每 2 秒汇总一次 duplication 的真实行为
         {
@@ -2099,12 +2137,13 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
         //（updated=false），于是 fresh fps 只有目标帧率的 1/3~1/6，画面卡成 PPT。
         // 用调用方算好的 initialWaitMs（≈一个帧间隔）等待，有 Present 时立即返回，不拖慢
         // 有帧的循环；只在桌面真的静止时才等满，而此时本来也没有新帧可发。
-        int waitMs = std::max(initialWaitMs, minWaitMs);
+        const bool boundedCacheWait = hasUsableCache && cachedFrameWaitMs >= 0;
+        int waitMs = boundedCacheWait ? cachedFrameWaitMs : std::max(initialWaitMs, minWaitMs);
         // [PATCH] 自适应放大等待窗口。initialWaitMs 是"一个目标帧间隔"，当目标帧率高于
         // 桌面实际的 Present 频率时（例如 240fps 目标 → 4~5ms），这个窗口短于 DWM 的
         // Present 间隔，AcquireNextFrame 会持续空转超时。连续超时就把窗口翻倍，
         // 拿到帧后立刻回落，静止时才会停在放大值（而此时本来也没有新帧可发）。
-        if (m_TimeoutsSinceFrame > 0)
+        if (!boundedCacheWait && m_TimeoutsSinceFrame > 0)
         {
             const int steps = std::min<int>(static_cast<int>(m_TimeoutsSinceFrame), 3);
             waitMs = std::max(waitMs, std::min(33, std::max(waitMs, 4) << steps));
@@ -2313,23 +2352,18 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
                              m_OutputIsHdr ? 1 : 0, m_SdrWhiteScale);
             }
 
-            const bool swapAxes = RotationSwapsAxes(m_DuplicationRotation);
-            const UINT desktopWidth = swapAxes ? acqDesc.Height : acqDesc.Width;
-            const UINT desktopHeight = swapAxes ? acqDesc.Width : acqDesc.Height;
-            if (m_DuplicationDisplayMode.dmPelsWidth > 0 &&
-                (desktopWidth != m_DuplicationDisplayMode.dmPelsWidth || desktopHeight != m_DuplicationDisplayMode.dmPelsHeight))
+            const auto desktopModeRotation = (m_DuplicationDisplayMode.dmFields & DM_DISPLAYORIENTATION) &&
+                m_DuplicationDisplayMode.dmDisplayOrientation <= DMDO_270
+                ? static_cast<DXGI_MODE_ROTATION>(
+                    m_DuplicationDisplayMode.dmDisplayOrientation + DXGI_MODE_ROTATION_IDENTITY)
+                : DXGI_MODE_ROTATION_UNSPECIFIED;
+            m_DuplicationRotation = ResolveDuplicationRotation(
+                m_ReportedDuplicationRotation, m_OutputRotation, desktopModeRotation,
+                acqDesc.Width, acqDesc.Height, static_cast<UINT>(m_Width), static_cast<UINT>(m_Height));
+            if (m_DuplicationRotation == DXGI_MODE_ROTATION_UNSPECIFIED)
             {
+                m_HasLastFrame = false;
                 return captureGdi(true);
-            }
-            if (desktopWidth > 0 && desktopHeight > 0 &&
-                (desktopWidth != static_cast<UINT>(m_Width) || desktopHeight != static_cast<UINT>(m_Height)))
-            {
-                m_Width = static_cast<int>(desktopWidth);
-                m_Height = static_cast<int>(desktopHeight);
-                m_DesktopRect.right = m_DesktopRect.left + m_Width;
-                m_DesktopRect.bottom = m_DesktopRect.top + m_Height;
-                m_StagingTex.Reset();
-                m_StagingFmt = DXGI_FORMAT_UNKNOWN;
             }
 
             bool outputNv12 = false;
@@ -2371,7 +2405,10 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
             }
             else if (bgra)
             {
-                if (!m_StagingTex || m_StagingFmt != DXGI_FORMAT_B8G8R8A8_UNORM)
+                D3D11_TEXTURE2D_DESC stagingDesc{};
+                if (m_StagingTex) m_StagingTex->GetDesc(&stagingDesc);
+                if (stagingDesc.Format != acqDesc.Format || stagingDesc.Width != acqDesc.Width ||
+                    stagingDesc.Height != acqDesc.Height)
                 {
                     m_StagingTex.Reset();
                     D3D11_TEXTURE2D_DESC stDesc{};
@@ -2549,6 +2586,7 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
             {
                 m_HasLastFrame = false;
                 m_SecureFrame.clear();
+                m_LastSecureFrameMs = 0;
                 m_SecureCaptureFailureLogged = false;
                 m_SecureCaptureAttempts = 0;
                 ReleaseCursorScratch();
@@ -2577,9 +2615,11 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
         // leave the controller staring at a frozen frame for seconds.
         const bool haveFrame = !m_SecureFrame.empty();
         const uint64_t minIntervalMs = haveFrame ? 66 : 120;
-        const bool fresh = !haveFrame || nowMs - m_LastSecureFrameMs >= minIntervalMs;
+        const bool fresh = m_LastSecureFrameMs == 0 || nowMs - m_LastSecureFrameMs >= minIntervalMs;
         if (fresh)
         {
+            m_LastSecureFrameMs = nowMs;
+            if (!haveFrame) RefreshMonitorBoundsForGdi();
             static const bool s_RunningAsSystem = DriverSetupHelper::IsRunningAsSystem();
             bool captured;
             if (s_RunningAsSystem)
@@ -2615,8 +2655,8 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
                 m_SecureCaptureFailureLogged = false;
                 OSM_LOG_INFO("Host secure desktop capture recovered after %u attempts", m_SecureCaptureAttempts);
             }
-            m_LastSecureFrameMs = nowMs;
         }
+        if (m_SecureFrame.empty()) return false;
         outFrame.pixels = m_SecureFrame;
         outFrame.width = m_Width;
         outFrame.height = m_Height;

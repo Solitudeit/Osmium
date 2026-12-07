@@ -907,6 +907,7 @@ public sealed partial class P2PCoordinator : IDisposable
                     CaptureAudio = s.HostCaptureAudio ? 1 : 0,
                     AllowInputControl = (!viewOnly && s.HostAllowInputControl) ? 1 : 0,
                     CaptureCursor = s.HostCaptureCursor ? 1 : 0,
+                    WakeDisplayOnConnect = s.HostWakeDisplayOnConnect ? 1 : 0,
                     AllowRemoteDriverMgmt = (!viewOnly && s.HostAllowRemoteDriverMgmt) ? 1 : 0,
                     RequireLocalDriverConfirm = s.HostRequireDriverConfirm ? 1 : 0,
                     PreferredEncoderGpuId = string.IsNullOrWhiteSpace(s.PreferredEncoderGpuId)

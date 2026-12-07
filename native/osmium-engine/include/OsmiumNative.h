@@ -165,6 +165,7 @@ typedef struct OsmiumHostConfig
     const char* targetDisplayDeviceName;
     int32_t isExtendedDisplay;
     int32_t relayMaxBitrateKbps;
+    int32_t wakeDisplayOnConnect;
 } OsmiumHostConfig;
 
 typedef struct OsmiumClientConfig

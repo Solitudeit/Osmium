@@ -119,6 +119,15 @@ class PlatformBridge {
     return _methodChannel.invokeMethod<int>('getAppVersionCode');
   }
 
+  Future<int?> getAndroidSdkInt() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _methodChannel.invokeMethod<int>('getAndroidSdkInt');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<String?> getDeviceBrandModel() async {
     if (!_hasMobileBridge) return null;
     try {

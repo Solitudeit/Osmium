@@ -14,7 +14,7 @@ Future<void> main() async {
   // Read the saved sign-in before the first frame, so a returning user opens
   // signed in while the token and device list refresh behind it.
   final session = await SecureStorageService().loadAccountSession().timeout(
-    const Duration(seconds: 2),
+    const Duration(seconds: 5),
     onTimeout: () => null,
   );
   runApp(

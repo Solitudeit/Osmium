@@ -97,6 +97,7 @@ namespace osmium
         int GetOutHeight() const { return m_OutHeight; }
         bool IsHardwareEncoder() const { return m_IsHardware; }
         bool SupportsRuntimeBitrate() const { return m_RuntimeBitrate; }
+        bool RequiresImmediateRecovery() const;
 
 
         bool BitrateChangeForcesIdr() const { return m_IsNvenc || !m_RuntimeBitrate; }
@@ -150,6 +151,7 @@ namespace osmium
         int m_OutHeight = 0;
         int m_ActiveFps = 60;
         int m_ActiveBitrateKbps = 20000;
+        int m_LastCodecError = 0;
         int64_t m_Pts = 0;
         uint64_t m_ConvertedPixelRevision = 0;
         std::vector<int> m_HdrColumns;

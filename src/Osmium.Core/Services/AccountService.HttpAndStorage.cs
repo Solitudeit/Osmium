@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Osmium.Core.Helpers;
 using Osmium.Core.Models;
 using Osmium.Core.Network;
 
@@ -604,7 +605,7 @@ public sealed partial class AccountService : IDisposable
                     byte[]? svcCipher = ProtectBytes(plain, ServiceEntropyBytes, localMachineScope: true);
                     if (svcCipher != null)
                     {
-                        File.WriteAllBytes(_sessionFilePath, svcCipher);
+                        DpapiStorageHelper.WriteBytesAtomic(_sessionFilePath, svcCipher);
                     }
                 }
                 else
@@ -612,7 +613,7 @@ public sealed partial class AccountService : IDisposable
                     byte[]? cipher = ProtectBytes(plain, EntropyBytes, localMachineScope: false);
                     if (cipher != null)
                     {
-                        File.WriteAllBytes(_sessionFilePath, cipher);
+                        DpapiStorageHelper.WriteBytesAtomic(_sessionFilePath, cipher);
                     }
 
                     if (ServiceAutoStartHelper.IsServiceAutoStartEnabled())
@@ -681,8 +682,7 @@ public sealed partial class AccountService : IDisposable
             byte[]? svcCipher = ProtectBytes(plain, ServiceEntropyBytes, localMachineScope: true);
             if (svcCipher != null)
             {
-                Directory.CreateDirectory(_settings.DataDirectory);
-                File.WriteAllBytes(stagedPath, svcCipher);
+                DpapiStorageHelper.WriteBytesAtomic(stagedPath, svcCipher);
             }
         }
         finally

@@ -460,6 +460,9 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
         m_VS.Reset();
         m_SwapChainIsHdr = false;
         m_ClientOutputIsHdr = false;
+        m_HdrOutputRejected = false;
+        m_ClientHdrMonitor = nullptr;
+        m_NextSwapChainResizeMs = 0;
         m_ClientSdrWhiteScale = 1.0f;
         m_LastClientHdrQueryMs = 0;
         m_AnchorHwnd = nullptr;
@@ -755,7 +758,7 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
         m_LastSrcHdr = false;
         RefreshClientHdrState(true);
 
-        if (!InitD3D11Composition(swapChainPanelUnk, enableHdr && m_ClientOutputIsHdr))
+        if (!InitD3D11Composition(swapChainPanelUnk, m_ClientOutputIsHdr))
         {
             return false;
         }
@@ -868,11 +871,10 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
                     continue;
                 }
 
-                bool tryHdr = hdr;
                 DXGI_SWAP_CHAIN_DESC1 scDesc{};
                 scDesc.Width = static_cast<UINT>(m_WindowWidth);
                 scDesc.Height = static_cast<UINT>(m_WindowHeight);
-                scDesc.Format = tryHdr ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+                scDesc.Format = hdr ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
                 scDesc.SampleDesc.Count = 1;
                 scDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
                 scDesc.BufferCount = static_cast<UINT>(
@@ -882,11 +884,10 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
                 scDesc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
 
                 HRESULT hr = m_Factory->CreateSwapChainForComposition(m_Device.Get(), &scDesc, nullptr, &m_SwapChain);
-                if (FAILED(hr) && tryHdr)
+                if (FAILED(hr) && hdr)
                 {
                     scDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
                     hr = m_Factory->CreateSwapChainForComposition(m_Device.Get(), &scDesc, nullptr, &m_SwapChain);
-                    tryHdr = false;
                 }
                 if (FAILED(hr) || !m_SwapChain)
                 {
@@ -897,20 +898,6 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
                 }
 
                 m_SwapChainIsHdr = false;
-                ComPtr<IDXGISwapChain3> sc3;
-                if (tryHdr && SUCCEEDED(m_SwapChain.As(&sc3)))
-                {
-                    UINT support = 0;
-                    if (SUCCEEDED(sc3->CheckColorSpaceSupport(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, &support)) &&
-                        (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT))
-                    {
-                        if (SUCCEEDED(sc3->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020)))
-                        {
-                            m_SwapChainIsHdr = true;
-                            ApplySwapChainHdrMetadata(true);
-                        }
-                    }
-                }
 
                 ComPtr<IDXGISwapChain2> sc2;
                 if (SUCCEEDED(m_SwapChain.As(&sc2)))
@@ -1005,6 +992,8 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
         if (m_ForceHdrRefresh.exchange(false))
         {
             force = true;
+            m_HdrOutputRejected = false;
+            m_NextSwapChainResizeMs = 0;
         }
         if (!force && !m_WantHdr.load(std::memory_order_relaxed) && !m_SwapChainIsHdr)
         {
@@ -1023,6 +1012,12 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
         HMONITOR mon = refHwnd
                            ? MonitorFromWindow(refHwnd, MONITOR_DEFAULTTONEAREST)
                            : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+        if (mon != m_ClientHdrMonitor)
+        {
+            m_ClientHdrMonitor = mon;
+            m_HdrOutputRejected = false;
+            m_NextSwapChainResizeMs = 0;
+        }
 
         MONITORINFOEXW mi{};
         mi.cbSize = sizeof(mi);
@@ -1114,6 +1109,11 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
             }
         }
 
+        if (m_ClientOutputIsHdr != hdrEnabled)
+        {
+            m_HdrOutputRejected = false;
+            m_NextSwapChainResizeMs = 0;
+        }
         m_ClientOutputIsHdr = hdrEnabled;
         m_ClientSdrWhiteScale = sdrScale;
     }
@@ -1273,7 +1273,7 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
         std::lock_guard<std::mutex> lock(m_RenderMutex);
         const bool viewChanged = m_NeedsRepaint.exchange(false);
         if ((!m_NeedsResize && !viewChanged) || !m_SwapChain) return;
-        if (m_NeedsResize) ResizeSwapChainIfNeeded(m_LastSrcHdr);
+        ResizeSwapChainIfNeeded(m_LastSrcHdr);
         if (!m_BackbufferRtv || !m_SwapChain) return;
 
         if (m_HasLastFrame)
@@ -1304,95 +1304,83 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
     void ClientVideoDecoder::ResizeSwapChainIfNeeded(bool srcHdr)
     {
         RefreshClientHdrState();
-        bool wantHdr = srcHdr && m_WantHdr.load() && m_ClientOutputIsHdr;
-        bool hdrModeChanged = (wantHdr != m_SwapChainIsHdr);
-        if (!m_NeedsResize && !hdrModeChanged) return;
-        if (!m_SwapChain) return;
-        m_NeedsResize = false;
+        const bool prevHdr = m_SwapChainIsHdr;
+        bool wantHdr = srcHdr && m_WantHdr.load() && m_ClientOutputIsHdr && !m_HdrOutputRejected;
+        if (!m_SwapChain || (!m_NeedsResize && wantHdr == prevHdr && m_BackbufferRtv)) return;
+        const uint64_t nowMs = NowMillis();
+        if (nowMs < m_NextSwapChainResizeMs) return;
 
-        m_BgBrush.Reset();
-        m_TextBrush.Reset();
-        m_D2DRenderTarget.Reset();
-        m_BackbufferVpOutView.Reset();
-        m_BackbufferRtv.Reset();
-
-        DXGI_FORMAT targetFmt = wantHdr ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
-        HRESULT hr = m_SwapChain->ResizeBuffers(0, static_cast<UINT>(m_WindowWidth), static_cast<UINT>(m_WindowHeight),
-                                                targetFmt, 0);
-        if (FAILED(hr) && wantHdr && m_IsComposition && m_Factory && m_Device && m_PanelUnk)
+        DXGI_SWAP_CHAIN_DESC1 desc{};
+        if (FAILED(m_SwapChain->GetDesc1(&desc)))
         {
-            // DirectComposition swapchains on some drivers reject cross-format ResizeBuffers (BGRA8 -> RGB10A2);
-            // recreate the composition swapchain in-place on the SwapChainPanel so native HDR10 PQ still activates.
-            ComPtr<ISwapChainPanelNativeWinUI3> panelNative;
-            if (SUCCEEDED(m_PanelUnk.As(&panelNative)) && panelNative)
+            m_NextSwapChainResizeMs = nowMs + 500;
+            return;
+        }
+
+        const auto resizeBuffers = [&](DXGI_FORMAT format)
+        {
+            m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+            m_BgBrush.Reset();
+            m_TextBrush.Reset();
+            m_D2DRenderTarget.Reset();
+            m_BackbufferVpOutView.Reset();
+            m_BackbufferRtv.Reset();
+            return m_SwapChain->ResizeBuffers(0, static_cast<UINT>(m_WindowWidth),
+                static_cast<UINT>(m_WindowHeight), format, desc.Flags);
+        };
+
+        const DXGI_FORMAT targetFmt = wantHdr ? DXGI_FORMAT_R10G10B10A2_UNORM : desc.Format;
+        HRESULT hr = S_OK;
+        if (m_NeedsResize || targetFmt != desc.Format)
+        {
+            hr = resizeBuffers(targetFmt);
+            if (FAILED(hr) && wantHdr && !prevHdr)
             {
-                DXGI_SWAP_CHAIN_DESC1 scDesc{};
-                scDesc.Width = static_cast<UINT>(m_WindowWidth);
-                scDesc.Height = static_cast<UINT>(m_WindowHeight);
-                scDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-                scDesc.SampleDesc.Count = 1;
-                scDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-                scDesc.BufferCount = static_cast<UINT>(
-                    std::clamp(GetAdvancedTuning().swapChainBufferCount.load(std::memory_order_relaxed), 2, 3));
-                scDesc.Scaling = DXGI_SCALING_STRETCH;
-                scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-                scDesc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
-                ComPtr<IDXGISwapChain1> newSc;
-                if (SUCCEEDED(m_Factory->CreateSwapChainForComposition(m_Device.Get(), &scDesc, nullptr, &newSc)) &&
-                    newSc && SUCCEEDED(panelNative->SetSwapChain(newSc.Get())))
-                {
-                    m_SwapChain = std::move(newSc);
-                    hr = S_OK;
-                    hdrModeChanged = true;
-                }
+                m_HdrOutputRejected = true;
+                wantHdr = false;
+                hr = m_NeedsResize ? resizeBuffers(desc.Format) : S_OK;
             }
         }
-        if (FAILED(hr) && wantHdr)
-        {
-            wantHdr = false;
-            targetFmt = DXGI_FORMAT_B8G8R8A8_UNORM;
-            hr = m_SwapChain->ResizeBuffers(0, static_cast<UINT>(m_WindowWidth), static_cast<UINT>(m_WindowHeight),
-                                            targetFmt, 0);
-        }
-        m_DiagLastResizeHr.store(static_cast<uint32_t>(hr), std::memory_order_relaxed);
-        if (FAILED(hr))
-        {
-            OSM_LOG_WARN("ClientVideoDecoder ResizeBuffers(%dx%d) failed: hr=0x%08X",
-                         m_WindowWidth, m_WindowHeight, static_cast<uint32_t>(hr));
-        }
 
-        bool prevHdr = m_SwapChainIsHdr;
-        if (hdrModeChanged || FAILED(hr))
+        if (SUCCEEDED(hr))
         {
-            m_SwapChainIsHdr = false;
             ComPtr<IDXGISwapChain3> sc3;
-            if (SUCCEEDED(m_SwapChain.As(&sc3)))
+            m_SwapChain.As(&sc3);
+            if (wantHdr)
             {
-                if (wantHdr)
+                UINT support = 0;
+                const auto color = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+                if (sc3 && SUCCEEDED(sc3->CheckColorSpaceSupport(color, &support)) &&
+                    (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) &&
+                    SUCCEEDED(sc3->SetColorSpace1(color)))
                 {
-                    UINT support = 0;
-                    if (SUCCEEDED(sc3->CheckColorSpaceSupport(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, &support)) &&
-                        (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) &&
-                        SUCCEEDED(sc3->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020)))
-                    {
-                        m_SwapChainIsHdr = true;
-                        ApplySwapChainHdrMetadata(true);
-                    }
-                    else
-                    {
-                        sc3->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
-                        ApplySwapChainHdrMetadata(false);
-                    }
+                    m_SwapChainIsHdr = true;
                 }
                 else
                 {
-                    sc3->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
-                    ApplySwapChainHdrMetadata(false);
+                    m_HdrOutputRejected = true;
+                    wantHdr = false;
                 }
             }
-            OSM_LOG_INFO("Client SwapChain color space switched: hdr=%d (srcHdr=%d, wantHdr=%d, clientWinHdr=%d)",
-                         m_SwapChainIsHdr ? 1 : 0, srcHdr ? 1 : 0, m_WantHdr.load() ? 1 : 0,
-                         m_ClientOutputIsHdr ? 1 : 0);
+            if (!wantHdr)
+            {
+                const HRESULT colorHr = sc3
+                    ? sc3->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709) : E_NOINTERFACE;
+                if (SUCCEEDED(colorHr) || !prevHdr) m_SwapChainIsHdr = false;
+                else hr = colorHr;
+            }
+            ApplySwapChainHdrMetadata(m_SwapChainIsHdr);
+        }
+
+        m_DiagLastResizeHr.store(static_cast<uint32_t>(hr), std::memory_order_relaxed);
+        if (FAILED(hr))
+        {
+            m_NextSwapChainResizeMs = nowMs + 500;
+            OSM_LOG_WARN("ClientVideoDecoder display update failed: hr=0x%08X", static_cast<uint32_t>(hr));
+        }
+        else
+        {
+            m_NeedsResize = false;
         }
 
         if (m_IsComposition)
@@ -1407,10 +1395,14 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
             }
         }
 
-        ComPtr<ID3D11Texture2D> backbuffer;
-        if (SUCCEEDED(m_SwapChain->GetBuffer(0, IID_PPV_ARGS(&backbuffer))))
+        if (!m_BackbufferRtv)
         {
-            m_Device->CreateRenderTargetView(backbuffer.Get(), nullptr, &m_BackbufferRtv);
+            ComPtr<ID3D11Texture2D> backbuffer;
+            if (SUCCEEDED(m_SwapChain->GetBuffer(0, IID_PPV_ARGS(&backbuffer))))
+            {
+                m_Device->CreateRenderTargetView(backbuffer.Get(), nullptr, &m_BackbufferRtv);
+            }
+            if (!m_BackbufferRtv) m_NextSwapChainResizeMs = nowMs + 500;
         }
 
         if (m_SwapChainIsHdr != prevHdr)
@@ -1490,7 +1482,7 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
     {
         bool streamChanged = (!m_CodecCtx || m_CurrentCodec != codecId || m_VideoWidth != width || m_VideoHeight !=
             height ||
-            (colorFlags != m_CurrentColorFlags && isKeyFrame));
+            colorFlags != m_CurrentColorFlags);
         if (!streamChanged)
         {
             return true;
@@ -1717,6 +1709,7 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
             m_DiagNeedsKeyframe.store(false, std::memory_order_relaxed);
         }
 
+        bool decodedAny = false;
         bool renderedAny = false;
         while (err >= 0)
         {
@@ -1749,6 +1742,8 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
                 return renderedAny;
             }
 
+            decodedAny = true;
+            bool presented = false;
             const bool srcHdr = (colorFlags & proto::kVideoFlagHdr) != 0;
             m_LastSrcHdr = srcHdr;
 
@@ -1763,7 +1758,8 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
                     const int xferErr = av_hwframe_transfer_data(m_SwFrame, m_Frame, 0);
                     if (xferErr >= 0)
                     {
-                        if (!PresentSoftwareFrame(m_SwFrame, srcHdr, statsSnapshot, forceImmediatePresent))
+                        presented = PresentSoftwareFrame(m_SwFrame, srcHdr, statsSnapshot, forceImmediatePresent);
+                        if (!presented)
                         {
                             const uint32_t swFails = m_DiagPresentSwFails.fetch_add(1, std::memory_order_relaxed) + 1;
                             if (swFails <= 5 || (swFails % 60) == 0)
@@ -1782,14 +1778,15 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
                         }
                     }
                 }
-                else if (!PresentD3D11Frame(m_Frame, srcHdr, statsSnapshot, forceImmediatePresent))
+                else if (!(presented = PresentD3D11Frame(m_Frame, srcHdr, statsSnapshot, forceImmediatePresent)))
                 {
                     const uint32_t hwFails = m_DiagPresentHwFails.fetch_add(1, std::memory_order_relaxed) + 1;
                     av_frame_unref(m_SwFrame);
                     const int xferErr = av_hwframe_transfer_data(m_SwFrame, m_Frame, 0);
                     if (xferErr >= 0)
                     {
-                        if (!PresentSoftwareFrame(m_SwFrame, srcHdr, statsSnapshot, forceImmediatePresent))
+                        presented = PresentSoftwareFrame(m_SwFrame, srcHdr, statsSnapshot, forceImmediatePresent);
+                        if (!presented)
                         {
                             const uint32_t swFails = m_DiagPresentSwFails.fetch_add(1, std::memory_order_relaxed) + 1;
                             if (swFails <= 5 || (swFails % 60) == 0)
@@ -1808,7 +1805,8 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
             }
             else
             {
-                if (!PresentSoftwareFrame(m_Frame, srcHdr, statsSnapshot, forceImmediatePresent))
+                presented = PresentSoftwareFrame(m_Frame, srcHdr, statsSnapshot, forceImmediatePresent);
+                if (!presented)
                 {
                     const uint32_t swFails = m_DiagPresentSwFails.fetch_add(1, std::memory_order_relaxed) + 1;
                     if (swFails <= 5 || (swFails % 60) == 0)
@@ -1818,16 +1816,16 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
                     }
                 }
             }
-            renderedAny = true;
+            renderedAny = renderedAny || presented;
             av_frame_unref(m_Frame);
         }
 
-        if (renderedAny)
+        if (decodedAny)
         {
             m_ConsecutiveNoOutput = 0;
             m_NeedsKeyframe = false;
             m_DiagNeedsKeyframe.store(false, std::memory_order_relaxed);
-            return true;
+            return renderedAny;
         }
         if (err == AVERROR(EAGAIN))
         {

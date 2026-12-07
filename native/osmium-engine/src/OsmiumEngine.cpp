@@ -126,6 +126,66 @@ namespace
         bool m_PeriodActive = false;
     };
 
+    class ScopedDisplayKeepAlive
+    {
+    public:
+        explicit ScopedDisplayKeepAlive(bool active) : m_Active(active)
+        {
+            if (!m_Active) return;
+
+            REASON_CONTEXT ctx{};
+            ctx.Version = POWER_REQUEST_CONTEXT_VERSION;
+            ctx.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
+            ctx.Reason.SimpleReasonString = const_cast<wchar_t*>(L"Osmium Plus remote host session");
+            m_PowerRequest = PowerCreateRequest(&ctx);
+            if (m_PowerRequest != INVALID_HANDLE_VALUE && m_PowerRequest != nullptr)
+            {
+                m_SystemSet = (PowerSetRequest(m_PowerRequest, PowerRequestSystemRequired) != FALSE);
+                m_DisplaySet = (PowerSetRequest(m_PowerRequest, PowerRequestDisplayRequired) != FALSE);
+                if (m_DisplaySet)
+                {
+                    return;
+                }
+                if (m_SystemSet)
+                {
+                    PowerClearRequest(m_PowerRequest, PowerRequestSystemRequired);
+                    m_SystemSet = false;
+                }
+                CloseHandle(m_PowerRequest);
+                m_PowerRequest = INVALID_HANDLE_VALUE;
+            }
+
+            m_ExecutionFallback = true;
+            SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
+        }
+
+        ~ScopedDisplayKeepAlive()
+        {
+            if (!m_Active) return;
+            if (m_PowerRequest != INVALID_HANDLE_VALUE && m_PowerRequest != nullptr)
+            {
+                if (m_DisplaySet) PowerClearRequest(m_PowerRequest, PowerRequestDisplayRequired);
+                if (m_SystemSet) PowerClearRequest(m_PowerRequest, PowerRequestSystemRequired);
+                CloseHandle(m_PowerRequest);
+                m_PowerRequest = INVALID_HANDLE_VALUE;
+            }
+            if (m_ExecutionFallback)
+            {
+                SetThreadExecutionState(ES_CONTINUOUS);
+            }
+        }
+
+        ScopedDisplayKeepAlive(const ScopedDisplayKeepAlive&) = delete;
+        ScopedDisplayKeepAlive& operator=(const ScopedDisplayKeepAlive&) = delete;
+
+    private:
+        bool m_Active = false;
+        HANDLE m_PowerRequest = INVALID_HANDLE_VALUE;
+        bool m_SystemSet = false;
+        bool m_DisplaySet = false;
+        bool m_ExecutionFallback = false;
+    };
+
     bool g_Initialized = false;
     std::atomic<bool> g_ClientStopRequested{false};
     std::atomic<bool> g_ClientOverlayToggleRequested{false};
@@ -1282,6 +1342,10 @@ namespace
     {
         ScopedHighResTimer hiResTimer;
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+        const bool physicalDisplay = !ctx->isExtendedDisplay;
+        const bool wakeDisplayEnabled = physicalDisplay && (ctx->config.wakeDisplayOnConnect != 0);
+        ScopedDisplayKeepAlive displayKeepAlive(wakeDisplayEnabled);
+        if (wakeDisplayEnabled) HostSystemAgent::WakeDisplay(false);
         ctx->injector.SetVirtualDevices(&ctx->virtualUsb);
         ctx->audio.SetVirtualDevices(&ctx->virtualUsb);
 
@@ -1489,7 +1553,7 @@ namespace
             return true;
         };
 
-        if (!reconfigurePipeline(true))
+        const auto endForPipelineFailure = [&]
         {
             const std::string failReason = pipelineFailReason.empty()
                                                ? "HOST_ENCODER_INIT_FAILED"
@@ -1502,8 +1566,36 @@ namespace
             {
                 ctx->callbacks.onEnded(-1, failReason.c_str());
             }
+        };
+
+        const bool lockedAtStartup = physicalDisplay &&
+            (HostSystemAgent::IsSessionLocked() || HostSystemAgent::IsInputDesktopSecure());
+        const uint64_t startupStartMs = NowMillis();
+        const uint64_t startupDeadline = startupStartMs + 7000;
+        const uint64_t wakeDeadline = startupStartMs + 2000;
+        int startupRetryCount = 0;
+        while (!ctx->stopFlag.load() && !reconfigurePipeline(true))
+        {
+            if (ctx->stopFlag.load() || !ctx->transport->IsConnected()) return;
+            const uint64_t nowMs = NowMillis();
+            const bool allowWakeRetry = wakeDisplayEnabled &&
+                (pipelineFailReason == "HOST_CAPTURE_INIT_FAILED") &&
+                nowMs < (lockedAtStartup ? startupDeadline : wakeDeadline);
+            if ((lockedAtStartup && nowMs < startupDeadline) || allowWakeRetry)
+            {
+                ++startupRetryCount;
+                if (wakeDisplayEnabled && pipelineFailReason == "HOST_CAPTURE_INIT_FAILED" &&
+                    (startupRetryCount == 1 || startupRetryCount == 3))
+                {
+                    HostSystemAgent::WakeDisplay(true);
+                }
+                Sleep(250);
+                continue;
+            }
+            endForPipelineFailure();
             return;
         }
+        if (ctx->stopFlag.load()) return;
 
         if (ctx->config.captureAudio)
         {
@@ -2169,10 +2261,13 @@ namespace
                 }
                 if (desktopChanged)
                 {
+                    if (wakeDisplayEnabled && curLocked)
+                        HostSystemAgent::WakeDisplay(false);
                     OSM_LOG_INFO("Host desktop state: sessionLocked=%d secureDesktop=%d",
                                  curLocked ? 1 : 0, curSecure ? 1 : 0);
                     NotifyHostStatusDirty(ctx);
                 }
+                ctx->systemAgent.UpdateDesktopForeground(curLocked, curSecure);
             }
 
             if (nowMs - lastCursorShapePollMs >= 33ULL)
@@ -2507,13 +2602,14 @@ namespace
                         consecutiveEncodeErrors++;
                     }
 
-                    uint64_t encNowMs = NowMillis();
-                    bool encoderStalled = consecutiveEncodeErrors >= 8 ||
-                        (consecutiveEmptyEncodes >= 15 && (encNowMs - lastEncodedPacketMs) >= 1000);
-                    if (encoderStalled && (encNowMs - lastEncoderRecoverMs) >= 1500)
+                    const uint64_t encNowMs = NowMillis();
+                    const bool codecFailed = ctx->encoder.RequiresImmediateRecovery();
+                    const bool encoderStalled = consecutiveEncodeErrors >= 8 ||
+                        (consecutiveEmptyEncodes >= 4 && (encNowMs - lastEncodedPacketMs) >= 1000);
+                    if (codecFailed || (encoderStalled && (encNowMs - lastEncoderRecoverMs) >= 1500))
                     {
                         lastEncoderRecoverMs = encNowMs;
-                        std::string stalledEnc = ctx->encoder.GetEncoderName();
+                        const std::string stalledEnc = ctx->encoder.GetEncoderName();
                         OSM_LOG_WARN(
                             "Host video encoder %s stalled/failed (errors=%u, empty=%u); recovering pipeline",
                             stalledEnc.c_str(), consecutiveEncodeErrors, consecutiveEmptyEncodes);
@@ -2521,15 +2617,25 @@ namespace
                         {
                             allowGpuEncoderInput = false;
                         }
-                        else if (ctx->encoder.IsHardwareEncoder() && ctx->config.encoderPreference != 1 && !stalledEnc.
-                            empty())
+                        else
                         {
                             ctx->encoder.ExcludeEncoderForSession(stalledEnc);
                         }
+                        {
+                            std::lock_guard<std::mutex> lock(ctx->keyNackMutex);
+                            ctx->pendingKeyNacks.clear();
+                            ctx->lastKeyCache = {};
+                        }
+                        ctx->idrRecoveryPending.store(true, std::memory_order_release);
+                        if (!reconfigurePipeline(false, effectiveBitrateKbps))
+                        {
+                            endForPipelineFailure();
+                            return;
+                        }
                         consecutiveEncodeErrors = 0;
                         consecutiveEmptyEncodes = 0;
-                        lastEncodedPacketMs = encNowMs;
-                        reconfigurePipeline(false);
+                        lastEncodedPacketMs = NowMillis();
+                        lastBitrateReopenMs = lastEncodedPacketMs;
                     }
                 }
             }

@@ -129,6 +129,8 @@
   <data name="Host_RowAudio" xml:space="preserve"><value>Stream System Audio</value></data>
   <data name="Host_RowInput" xml:space="preserve"><value>Allow Remote Input Control</value></data>
   <data name="Host_RowCursor" xml:space="preserve"><value>Capture Local Cursor</value></data>
+  <data name="Host_RowWakeDisplayOnConnect" xml:space="preserve"><value>Wake display automatically on connect</value></data>
+  <data name="Host_RowWakeDisplayOnConnectDesc" xml:space="preserve"><value>Automatically wake sleeping physical monitors when a remote session starts and keep the display awake while connected</value></data>
   <data name="Host_AllowPrivacyScreen" xml:space="preserve"><value>Allow Remote Privacy Screen</value></data>
   <data name="Host_PrivacyScreenExitHint" xml:space="preserve"><value>Press Ctrl+Alt+Shift+P on this PC to exit the privacy screen</value></data>
   <data name="Host_PrivacyWallpaper" xml:space="preserve"><value>Privacy Screen Wallpaper</value></data>

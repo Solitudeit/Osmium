@@ -156,6 +156,7 @@ public sealed partial class SettingsPage : Page
         HostCaptureAudioSwitch.IsEnabled = !locked;
         HostAllowInputSwitch.IsEnabled = !locked;
         HostCaptureCursorSwitch.IsEnabled = !locked;
+        HostWakeDisplayOnConnectSwitch.IsEnabled = !locked;
         HostAllowDriverMgmtSwitch.IsEnabled = !locked;
         HostRequireDriverConfirmSwitch.IsEnabled = !locked && HostAllowDriverMgmtSwitch.IsOn;
         HostAllowFileTransferSwitch.IsEnabled = !locked;
@@ -455,6 +456,7 @@ public sealed partial class SettingsPage : Page
         HostCaptureAudioSwitch.IsOn = s.HostCaptureAudio;
         HostAllowInputSwitch.IsOn = s.HostAllowInputControl;
         HostCaptureCursorSwitch.IsOn = s.HostCaptureCursor;
+        HostWakeDisplayOnConnectSwitch.IsOn = s.HostWakeDisplayOnConnect;
         HostAllowPrivacyScreenSwitch.IsOn = s.HostAllowPrivacyScreen;
         HostAllowPrivacyScreenSwitch.IsEnabled = !locked && s.HostAllowInputControl &&
                                                   WindowsCompatibility.SupportsPrivacyScreen;
@@ -656,6 +658,8 @@ public sealed partial class SettingsPage : Page
         RowHostAudio.Title = LocalizationService.GetString("Host_RowAudio");
         RowHostInput.Title = LocalizationService.GetString("Host_RowInput");
         RowHostCursor.Title = LocalizationService.GetString("Host_RowCursor");
+        RowHostWakeDisplayOnConnect.Title = LocalizationService.GetString("Host_RowWakeDisplayOnConnect");
+        RowHostWakeDisplayOnConnect.Description = LocalizationService.GetString("Host_RowWakeDisplayOnConnectDesc");
         RowHostAllowPrivacyScreen.Title = LocalizationService.GetString("Host_AllowPrivacyScreen");
         RowHostAllowPrivacyScreen.Description = LocalizationService.GetString("Host_PrivacyScreenExitHint");
         RowHostPrivacyWallpaper.Title = LocalizationService.GetString("Host_PrivacyWallpaper");
@@ -933,6 +937,7 @@ public sealed partial class SettingsPage : Page
         s.HostCaptureAudio = HostCaptureAudioSwitch.IsOn;
         s.HostAllowInputControl = HostAllowInputSwitch.IsOn;
         s.HostCaptureCursor = HostCaptureCursorSwitch.IsOn;
+        s.HostWakeDisplayOnConnect = HostWakeDisplayOnConnectSwitch.IsOn;
         s.HostAllowPrivacyScreen = HostAllowPrivacyScreenSwitch.IsOn;
         HostAllowPrivacyScreenSwitch.IsEnabled = s.HostAllowInputControl && WindowsCompatibility.SupportsPrivacyScreen;
         s.HostAllowRemoteDriverMgmt = HostAllowDriverMgmtSwitch.IsOn;

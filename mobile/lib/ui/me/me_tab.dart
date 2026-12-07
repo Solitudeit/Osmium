@@ -14,6 +14,7 @@ import 'package:osmium_mobile/core/models/device_identity.dart';
 import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/permissions/file_permission_service.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
 import 'package:osmium_mobile/services/update/mobile_update_service.dart';
 import 'package:osmium_mobile/state/app_controller.dart';
@@ -535,6 +536,10 @@ class _MeTabState extends ConsumerState<MeTab> {
       _accountError = null;
     });
     try {
+      await FilePermissionService.ensureImagePickerAccess(
+        platformBridge: ref.read(platformBridgeProvider),
+      );
+      if (!mounted) return;
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
         withData: true,
@@ -2005,7 +2010,7 @@ class _MeTabState extends ConsumerState<MeTab> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              'Osmium Plus',
+                                              'Osmium Plus · ${OsmiumConstants.osmiumPlusReleaseTag}',
                                               style: TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w500,

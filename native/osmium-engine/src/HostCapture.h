@@ -48,7 +48,7 @@ namespace osmium
 
         ID3D11Device* GetDevice() const { return m_Device.Get(); }
         bool CaptureNextFrame(CapturedFrame& outFrame, int initialWaitMs, bool preferPqHdr = false,
-                              const std::atomic<bool>* privacyScreenActive = nullptr);
+                              const std::atomic<bool>* privacyScreenActive = nullptr, int cachedFrameWaitMs = -1);
         bool OnSecureDesktop() const { return m_OnSecureDesktop.load(std::memory_order_relaxed); }
         bool HasDesktopDuplication() const { return m_Duplication != nullptr; }
         void RefreshOutputHdrState();
@@ -99,6 +99,8 @@ namespace osmium
         int m_RefreshRateHz = 0;
         RECT m_DesktopRect{0, 0, 1920, 1080};
         DXGI_MODE_ROTATION m_DuplicationRotation = DXGI_MODE_ROTATION_IDENTITY;
+        DXGI_MODE_ROTATION m_ReportedDuplicationRotation = DXGI_MODE_ROTATION_UNSPECIFIED;
+        DXGI_MODE_ROTATION m_OutputRotation = DXGI_MODE_ROTATION_UNSPECIFIED;
         DEVMODEW m_DuplicationDisplayMode{};
         uint64_t m_LastDisplayModeCheckMs = 0;
         std::wstring m_DeviceName;

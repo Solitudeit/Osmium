@@ -76,22 +76,26 @@ jobs:
           cat > release-notes.md <<EOF
           ## ${TITLE}
 
-          基于 Osmium v1.3.0 的增强发行版，主打 **Windows 无人值守被控端 + Android 移动端协同**，支持无画面文件传输与 TCP/UDP 端口转发。
+          基于 Osmium v1.3.1 同步增强发行版，主打 **Windows 无人值守被控端 + Android 移动端协同**，支持无画面双向文件传输与 TCP/UDP 端口转发。
 
-          ### 主要新增与优化
-          - **独立包名与正式签名**：Android 端使用独立包名 \`com.solitudeit.osmium_plus\` 与固定正式发布签名（证书 SHA-256：\`87:8F:9B:F9:D3:1B:FD:80:E5:09:C5:A1:C1:2A:2E:D8:A2:27:FB:DD:62:E0:97:93:AD:D9:03:62:AA:3A:FC:D7\`），**可与原版 Osmium 共存，无需卸载原版**，且后续版本支持直接覆盖升级。
-          - **Windows 无人值守默认体验**：安装默认优先非系统盘 \`D:\Osmium Plus\`（自动回退用户目录）、默认勾选开机自启与系统服务、托盘常驻与“打开下载目录”快捷入口。
-          - **双向文件传输（无画面直连 + 远程画面侧边栏双入口）**：
-            - 同账号支持「此电脑」全盘只读浏览（简洁目录与盘符列表，无远程删除/重命名风险），访客自动限制在 \`Download\` 沙箱；
-            - 支持 \`.part\` 断点续传、Android 流式低内存读写（\`content://\` 64KB 分块 + 系统分享直传）、直连与云中继全链路传输。
-          - **无人值守 TCP + UDP 端口转发**：
-            - 同账号免弹窗自动放行，支持 LAN 目标与 \`0.0.0.0\` 监听（切网自动切断保护），UDP 经独立 \`UdpTunnel (0x53)\` 帧绕过 KCP 低延迟转发；
-            - Android 端接入 \`specialUse\` 前台保活服务与通知栏“断开所有通道”。
+          ### 本版更新亮点
+          - **修复版本号显示与覆盖升级掉登录**：
+            - 修复 Android 安装包版本号未递增及关于页未显示版本的问题，双端统一同步至 \`${TAG}\`（Windows \`1.3.1.1\` / Android \`1.3.1-plus.1\`，\`versionCode=14\`）；
+            - 修复 Android 覆盖更新后因系统 Keystore / Auto Backup 导致 \`EncryptedSharedPreferences\` 解密失败掉登录的问题（关闭 \`allowBackup\`、新增应用私有备份兜底与自动自愈、冷启动读取超时放宽至 5s）；
+            - 修复 Windows 会话文件非原子写入与非 JSON 403 误清空登录态的问题，并修正安装器升级检测自启/服务注册表键位。
+          - **同步上游 Osmium v1.3.1 核心增强**：
+            - **Windows 远程连入自动唤醒显示器与会话保活**：支持 \`PowerCreateRequest\` 保持常亮、连接前自动探测并唤醒息屏显示器，可在设置页自由开关；
+            - **竖屏/旋转显示器采集修复**（上游 #26）、**WAN 多档自适应码率/分辨率策略**、**编码器卡死快速恢复**、**Android HDR 色彩空间与关键帧重配置保护**；
+            - **NAT 穿透优化**（对称型 NAT 预测端口探测与 STUN 映射地址校验）及 **Android 13+ 媒体/存储权限适配**。
+          - **保留全部 Osmium Plus 增强特性**：
+            - 独立包名 \`com.solitudeit.osmium_plus\` + 固定正式发布签名（SHA-256：\`87:8F:9B:F9:D3:1B:FD:80:E5:09:C5:A1:C1:2A:2E:D8:A2:27:FB:DD:62:E0:97:93:AD:D9:03:62:AA:3A:FC:D7\`），与原版共存并支持覆盖升级；
+            - 专属 \`Solitudeit/Osmium-Plus\` 更新检查通道、右侧工具栏全宽触控热区优化；
+            - 无画面直连/中继双向文件传输（「此电脑」简洁列表浏览、\`.part\` 断点续传）与无人值守 TCP/UDP 端口转发（\`UdpTunnel 0x53\`）。
 
           ### 安装包说明
           - \`OsmiumPlus-Setup-${TAG}-win-x64.exe\`：Windows 10/11 (x64) 安装包
           - \`OsmiumPlus-Portable-${TAG}-win-x64.zip\`：Windows 10/11 (x64) 绿色便携版
-          - \`OsmiumPlus-Android-${TAG}.apk\`：Android 正式签名通用包（含 \`arm64-v8a\` 与 \`x86_64\`；首次从测试签名切换请先卸载旧测试版，之后均可直接覆盖升级）
+          - \`OsmiumPlus-Android-${TAG}.apk\`：Android 正式签名通用包（含 \`arm64-v8a\` 与 \`x86_64\`，可直接覆盖升级旧正式签名版）
           EOF
 
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then

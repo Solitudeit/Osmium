@@ -677,7 +677,8 @@ public sealed partial class P2PCoordinator : IDisposable
                         ? null
                         : s.PreferredEncoderGpuId.Trim(),
                     TargetDisplayDeviceName = vddInfo.DeviceName,
-                    IsExtendedDisplay = 1
+                    IsExtendedDisplay = 1,
+                    WakeDisplayOnConnect = 0
                 };
 
                 negotiatedProfile.TargetWidth = vddInfo.Width;

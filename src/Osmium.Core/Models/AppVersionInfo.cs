@@ -72,7 +72,7 @@ public static class AppVersionInfo
             return $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}.{Math.Max(0, v.Revision)}";
         }
 
-        return "1.3.0.0";
+        return "1.3.1.1";
     }
 
     private static string? ResolveAssemblyMetadata(string key)

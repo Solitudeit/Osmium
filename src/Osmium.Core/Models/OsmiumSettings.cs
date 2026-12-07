@@ -448,6 +448,12 @@ public sealed class OsmiumSettings
         set;
     } = true;
 
+    public bool HostWakeDisplayOnConnect
+    {
+        get;
+        set;
+    } = true;
+
     public bool HostAllowPrivacyScreen
     {
         get;

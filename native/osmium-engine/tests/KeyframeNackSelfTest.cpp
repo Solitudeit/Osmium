@@ -35,7 +35,7 @@ int main()
     assert(reassembler.CollectKeyframeNack(1500, 186, nack, first) == 0);
 
     using namespace osmium::video;
-    static_assert(SelectWanVideoProfile(kWanFullProfile, kWanMinBitrateKbps, false, 24000) == kWanFullProfile);
+    static_assert(SelectWanVideoProfile(kWanFullProfile, kWanMinBitrateKbps, false, 24000) == 0);
     static_assert(StartWanBitrateKbps(24000) == 4500);
     static_assert(StartWanBitrateKbps(900) == 900);
     static_assert(DecreaseWanBitrateKbps(800, 55) == kWanMinBitrateKbps);

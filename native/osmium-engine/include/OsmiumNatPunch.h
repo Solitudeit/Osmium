@@ -506,6 +506,12 @@ namespace osmium::natpunch
         return (attempt <= 1) ? plan.sweepPortsPerSocket : plan.sweepPortsPerSocketRetry;
     }
 
+    inline bool RefreshSweepForAttempt(const PunchPlan& plan, int attempt, uint16_t first, uint16_t second)
+    {
+        return attempt == 1 ||
+            (plan.mode == PunchMode::SymToSymHard && ClassifyPortCluster(first, second) == PeerPortCluster::TightPba1k);
+    }
+
     constexpr int kSprayIntervalMs = 140;
 
     
@@ -851,7 +857,7 @@ namespace osmium::natpunch
     {
     public:
         PortSweep(uint16_t hintPort1 = 0, uint16_t hintPort2 = 0,
-                  const std::vector<uint16_t>& predictedPorts = {})
+                  const std::vector<uint16_t>& predictedPorts = {}, bool prioritizeObservedRange = false)
         {
             constexpr uint16_t kMinPort = 1024;
             constexpr uint16_t kMaxPort = 65535;
@@ -906,6 +912,21 @@ namespace osmium::natpunch
             if (hasH1 && hasH2)
             {
                 const int diff = std::abs(static_cast<int>(hintPort1) - static_cast<int>(hintPort2));
+                if (prioritizeObservedRange && diff <= 256)
+                {
+                    const int width = (std::max)(320, diff + 128);
+                    const int midpoint = (static_cast<int>(hintPort1) + static_cast<int>(hintPort2)) / 2;
+                    const int start = std::clamp(midpoint - width / 2, static_cast<int>(kMinPort),
+                                                 static_cast<int>(kMaxPort) - width + 1);
+                    const size_t first = m_Ports.size();
+                    appendRange(static_cast<uint16_t>(start), static_cast<uint16_t>(start + width - 1));
+                    std::vector<uint16_t> window(m_Ports.begin() + first, m_Ports.end());
+                    for (int pass = 0; pass < 2; ++pass)
+                    {
+                        std::shuffle(window.begin(), window.end(), rng);
+                        m_Ports.insert(m_Ports.end(), window.begin(), window.end());
+                    }
+                }
                 if (diff <= 256 && (hintPort1 >> 8) == (hintPort2 >> 8))
                 {
                     const uint16_t blkLo = static_cast<uint16_t>(hintPort1 & ~255u);
@@ -1022,6 +1043,24 @@ namespace osmium::natpunch
         int m_Sent = 0;
     };
 
+    inline std::vector<uint16_t> InitialPredictedPorts(NatKind peerKind, uint16_t port, int delta)
+    {
+        if (peerKind != NatKind::SymEasy || port < 1024 || delta == 0 ||
+            delta < -kMaxEasyStep || delta > kMaxEasyStep)
+        {
+            return {};
+        }
+        std::vector<uint16_t> ports;
+        constexpr int predictionSteps = 8;
+        for (int step = 1; step <= predictionSteps; ++step)
+        {
+            const int next = static_cast<int>(port) + step * delta;
+            if (next < 1024 || next > 65535) break;
+            ports.push_back(static_cast<uint16_t>(next));
+        }
+        return ports;
+    }
+
     inline int SweepStartMs(const PunchPlan& plan)
     {
         return plan.sprayPeerPorts
@@ -1099,7 +1138,7 @@ namespace osmium::natpunch
     inline bool IsValidStunMappedIPv4(uint32_t ipHost)
     {
         const IPv4Class cls = ClassifyIPv4(ipHost);
-        return cls != IPv4Class::Invalid && cls != IPv4Class::SharedCgnat;
+        return cls == IPv4Class::Public || cls == IPv4Class::Lan;
     }
 
     inline std::string ToLowerAscii(const char* text)
