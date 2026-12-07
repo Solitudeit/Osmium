@@ -98,6 +98,6 @@ class PortMappingRule {
     final proto = isUdp ? '[UDP] ' : '[TCP] ';
     final localHost = isWildcardBind ? '0.0.0.0' : '127.0.0.1';
     final bindTag = isWildcardBind ? ' (LAN)' : '';
-    return '${proto}被控端 $targetAddress:$targetPort → 本机 $localHost:$localPort$bindTag';
+    return '$proto' '被控端 $targetAddress:$targetPort → 本机 $localHost:$localPort$bindTag';
   }
 }
