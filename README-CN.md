@@ -1,12 +1,12 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/OsmiumRemote/Osmium/master/assets/osmium_logo.svg" alt="Osmium Plus Logo" width="128" />
-  <h1><a href="https://github.com/Solitudeit/Osmium">Osmium Plus</a></h1>
+  <h1><a href="https://github.com/Solitudeit/Osmium-Plus">Osmium Plus</a></h1>
 </div>
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Android%20%7C%20Web-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-orange)
-![Stars](https://img.shields.io/github/stars/Solitudeit/Osmium?style=flat&color=yellow)
-![Downloads](https://img.shields.io/github/downloads/Solitudeit/Osmium/total?style=flat&color=blue)
+![Stars](https://img.shields.io/github/stars/Solitudeit/Osmium-Plus?style=flat&color=yellow)
+![Downloads](https://img.shields.io/github/downloads/Solitudeit/Osmium-Plus/total?style=flat&color=blue)
 
 ### 支持4K+和最高240FPS及HDR与P2P直连！一款开源、永久免费的低延迟远程桌面协助与游戏串流软件
 
@@ -41,7 +41,7 @@
 
 ## 怎么用
 
-- 前往[Releases](https://github.com/Solitudeit/Osmium/releases)下载最新版本并安装到被控与主控设备，也可直接使用[Web网页端](https://web.osmium.fufu.skin)
+- 前往[Releases](https://github.com/Solitudeit/Osmium-Plus/releases)下载最新版本并安装到被控与主控设备，也可直接使用[Web网页端](https://web.osmium.fufu.skin)
 - 在账号页面通过邮箱、第三方账号、扫码或登录密钥登录以同步设备列表，或在被控端开启允许远程控制
 - 在设备列表选择在线主机，或直接输入目标设备ID发起连接
 - 连接后可在会话顶部控制栏随时调整分辨率、帧率、编码格式、鼠标模式、音频与隐私屏
@@ -78,4 +78,4 @@
 
 ## 贡献者
 
-<a href="https://github.com/Solitudeit/Osmium/graphs/contributors"><img src="https://contrib.rocks/image?repo=Solitudeit/Osmium" /></a>
+<a href="https://github.com/Solitudeit/Osmium-Plus/graphs/contributors"><img src="https://contrib.rocks/image?repo=Solitudeit/Osmium-Plus" /></a>

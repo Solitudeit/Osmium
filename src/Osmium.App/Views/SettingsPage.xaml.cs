@@ -1198,7 +1198,7 @@ public sealed partial class SettingsPage : Page
     }
 
     private void AboutRepoOsmiumLink_Click(object sender, RoutedEventArgs e)
-        => OpenExternalUrl("https://github.com/Solitudeit/Osmium");
+        => OpenExternalUrl("https://github.com/Solitudeit/Osmium-Plus");
 
     private async void BtnAboutCheckUpdate_Click(object sender, RoutedEventArgs e)
     {

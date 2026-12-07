@@ -1,12 +1,12 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/OsmiumRemote/Osmium/master/assets/osmium_logo.svg" alt="Osmium Plus Logo" width="128" />
-  <h1><a href="https://github.com/Solitudeit/Osmium">Osmium Plus</a></h1>
+  <h1><a href="https://github.com/Solitudeit/Osmium-Plus">Osmium Plus</a></h1>
 </div>
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Android%20%7C%20Web-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-orange)
-![Stars](https://img.shields.io/github/stars/Solitudeit/Osmium?style=flat&color=yellow)
-![Downloads](https://img.shields.io/github/downloads/Solitudeit/Osmium/total?style=flat&color=blue)
+![Stars](https://img.shields.io/github/stars/Solitudeit/Osmium-Plus?style=flat&color=yellow)
+![Downloads](https://img.shields.io/github/downloads/Solitudeit/Osmium-Plus/total?style=flat&color=blue)
 
 ### Supports 4K, up to 240FPS, HDR, and P2P direct connection! An open-source, permanently free low-latency remote desktop assistance and game streaming software
 
@@ -42,7 +42,7 @@
 
 ## How to Use
 
-- Download and install the latest release from [Releases](https://github.com/Solitudeit/Osmium/releases) on your host and client devices, or open the [Web Client](https://web.osmiumremote.org) directly
+- Download and install the latest release from [Releases](https://github.com/Solitudeit/Osmium-Plus/releases) on your host and client devices, or open the [Web Client](https://web.osmiumremote.org) directly
 - Sign in on the **Account** page with email, OAuth, QR code, or a login key to sync your device list, or enable remote access on the host
 - Select an online host from your device list or enter its Device ID to connect
 - Adjust resolution, frame rate, codec, mouse mode, audio, or privacy screen from the in-session control bar
@@ -79,4 +79,4 @@ Use `Ctrl+Shift+C` to copy and `Ctrl+Shift+V` to paste. The terminal sends `Ctrl
 
 ## Contributors
 
-<a href="https://github.com/Solitudeit/Osmium/graphs/contributors"><img src="https://contrib.rocks/image?repo=Solitudeit/Osmium" /></a>
+<a href="https://github.com/Solitudeit/Osmium-Plus/graphs/contributors"><img src="https://contrib.rocks/image?repo=Solitudeit/Osmium-Plus" /></a>
