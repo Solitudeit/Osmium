@@ -6,6 +6,7 @@ import 'package:osmium_mobile/services/session/aux_channel.dart';
 import 'package:osmium_mobile/services/session/file_workspace_client.dart';
 import 'package:osmium_mobile/services/session/port_mapping_client.dart';
 import 'package:osmium_mobile/services/session/udp_tunnel_codec.dart';
+import 'package:osmium_mobile/services/update/mobile_update_service.dart';
 
 void main() {
   group('UdpTunnelCodec', () {
@@ -234,6 +235,19 @@ void main() {
 
       sender.dispose();
       receiver.dispose();
+    });
+  });
+
+  group('MobileUpdateService Osmium Plus version comparison', () {
+    test('parses v1.3.0-plus.N tags and compares releases accurately', () {
+      expect(MobileUpdateService.parseVersionTuple('v1.3.0-plus.3'), (1, 3, 0, 3));
+      expect(MobileUpdateService.parseVersionTuple('1.3.0.3'), (1, 3, 0, 3));
+      expect(MobileUpdateService.parseVersionTuple('v1.3.1'), (1, 3, 1, 0));
+
+      expect(MobileUpdateService.isNewerTag('v1.3.0-plus.4', 'v1.3.0-plus.3'), isTrue);
+      expect(MobileUpdateService.isNewerTag('v1.3.0-plus.3', 'v1.3.0-plus.3'), isFalse);
+      expect(MobileUpdateService.isNewerTag('v1.3.0-plus.2', 'v1.3.0-plus.3'), isFalse);
+      expect(MobileUpdateService.isNewerTag('v1.3.1-plus.1', 'v1.3.0-plus.9'), isTrue);
     });
   });
 }

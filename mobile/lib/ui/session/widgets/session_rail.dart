@@ -220,87 +220,118 @@ class _DockedRailBody extends StatelessWidget {
   }
 
   Widget _buildLandscape() {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(4, pad.top, pad.right, pad.bottom),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final buttons = [
-                  for (final action in actions)
-                    _RailButton(
-                      action: action,
-                      landscape: true,
-                      onTap: () => onAction(action),
-                    ),
-                ];
-                if (constraints.maxHeight < actions.length * 52) {
-                  return SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: buttons,
-                    ),
+    // Full-width hitboxes extending across `pad.right` eliminate the right-edge
+    // dead zone, while visuals remain centered inside the safe area.
+    // Swiping right anywhere on the rail folds it; a dedicated fold button sits
+    // at the bottom so no 18dp dead column runs alongside the action buttons.
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) > 220) {
+          onFold();
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.only(top: pad.top, bottom: pad.bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final buttons = [
+                    for (final action in actions)
+                      _RailButton(
+                        action: action,
+                        landscape: true,
+                        rightSafeInset: pad.right,
+                        onTap: () => onAction(action),
+                      ),
+                  ];
+                  if (constraints.maxHeight < actions.length * 56) {
+                    return SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: buttons,
+                      ),
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final btn in buttons) Expanded(child: btn),
+                    ],
                   );
-                }
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: buttons,
-                );
-              },
+                },
+              ),
             ),
-          ),
-          Center(
-            child: GestureDetector(
+            GestureDetector(
               key: SessionRail.foldButtonKey,
               behavior: HitTestBehavior.opaque,
               onTap: onFold,
-              child: SizedBox(
-                width: 18,
-                height: 72,
-                child: Icon(
-                  Icons.keyboard_arrow_right_rounded,
-                  size: 18,
-                  color: Colors.white.withValues(alpha: 0.56),
+              child: Padding(
+                padding: EdgeInsets.only(right: pad.right),
+                child: SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Icon(
+                      Icons.keyboard_arrow_right_rounded,
+                      size: 22,
+                      color: Colors.white.withValues(alpha: 0.68),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPortrait() {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(pad.left + 4, 0, pad.right + 2, pad.bottom),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          for (final action in actions)
-            Expanded(
-              child: _RailButton(
-                action: action,
-                landscape: false,
-                onTap: () => onAction(action),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) > 220) {
+          onFold();
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.only(left: pad.left + 4, right: pad.right + 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final action in actions)
+              Expanded(
+                child: _RailButton(
+                  action: action,
+                  landscape: false,
+                  bottomSafeInset: pad.bottom,
+                  onTap: () => onAction(action),
+                ),
+              ),
+            GestureDetector(
+              key: SessionRail.foldButtonKey,
+              behavior: HitTestBehavior.opaque,
+              onTap: onFold,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: pad.bottom),
+                child: SizedBox(
+                  width: 40,
+                  child: Center(
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: Colors.white.withValues(alpha: 0.68),
+                    ),
+                  ),
+                ),
               ),
             ),
-          GestureDetector(
-            key: SessionRail.foldButtonKey,
-            behavior: HitTestBehavior.opaque,
-            onTap: onFold,
-            child: SizedBox(
-              width: 28,
-              height: SessionRail.portraitHeight,
-              child: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 18,
-                color: Colors.white.withValues(alpha: 0.56),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -311,11 +342,15 @@ class _RailButton extends StatefulWidget {
     required this.action,
     required this.landscape,
     required this.onTap,
+    this.rightSafeInset = 0,
+    this.bottomSafeInset = 0,
   });
 
   final SessionRailAction action;
   final bool landscape;
   final VoidCallback onTap;
+  final double rightSafeInset;
+  final double bottomSafeInset;
 
   @override
   State<_RailButton> createState() => _RailButtonState();
@@ -342,18 +377,25 @@ class _RailButtonState extends State<_RailButton> {
       onTap: widget.onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        height: widget.landscape ? 52 : SessionRail.portraitHeight - 8,
-        margin: EdgeInsets.symmetric(horizontal: widget.landscape ? 2 : 3),
+        width: widget.landscape ? double.infinity : null,
+        constraints: BoxConstraints(
+          minHeight: widget.landscape ? 56 : SessionRail.portraitHeight,
+        ),
+        padding: EdgeInsets.only(
+          left: widget.landscape ? 4 : 2,
+          right: widget.landscape ? widget.rightSafeInset + 4 : 2,
+          bottom: widget.landscape ? 0 : widget.bottomSafeInset,
+        ),
         decoration: BoxDecoration(
           color: _pressed
-              ? Colors.white.withValues(alpha: 0.12)
+              ? Colors.white.withValues(alpha: 0.14)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(action.icon, size: 21, color: fg),
+            Icon(action.icon, size: 22, color: fg),
             const SizedBox(height: 3),
             Text(
               action.label,

@@ -7,7 +7,10 @@ class OsmiumConstants {
   static const String defaultApiBaseUrl = 'https://api.osmiumremote.org';
   static const String protocolVersion = '1.3.0.0';
   static const String minimumSupportedVersion = '1.3.0.0';
-  static const String userAgent = 'Osmium-Mobile/1.3.0.0';
+  static const String osmiumPlusReleaseTag = 'v1.3.0-plus.3';
+  static const String osmiumPlusLatestReleaseApiUrl =
+      'https://api.github.com/repos/Solitudeit/Osmium-Plus/releases/latest';
+  static const String userAgent = 'OsmiumPlus-Mobile/1.3.0.3';
 
   static bool isVersionSupported(String? raw) {
     if (raw == null) return false;

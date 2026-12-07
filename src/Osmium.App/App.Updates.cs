@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Osmium.App.Services;
@@ -108,10 +107,7 @@ public partial class App
 
     private Uri GetUpdateEndpoint()
     {
-        string language = Uri.EscapeDataString(LocalizationService.ActiveLanguage);
-        string architecture = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-        return new Uri(Engine.AccountService.GetServiceBaseUri(),
-            $"/api/update?platform=windows&arch={architecture}&lang={language}");
+        return UpdateService.OsmiumPlusLatestReleaseUri;
     }
 
     private bool ShowUpdateWindow(UpdateRelease release)
