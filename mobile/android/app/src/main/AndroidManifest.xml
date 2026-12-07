@@ -64,6 +64,16 @@
         </activity>
 
         <service
+            android:name=".ConnectionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="true">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Maintain user-visible remote desktop sessions and realtime signaling while the app is backgrounded." />
+        </service>
+
+        <service
             android:name=".OsmiumTunnelService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

@@ -26,8 +26,10 @@ class RemoteSessionPage extends ConsumerStatefulWidget {
 }
 
 class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
+  late final AppController _appController;
   late final RemoteSessionController _session;
   late final SessionSignals _signals;
+  bool _closing = false;
   bool _panelOpen = false;
 
   /// Port mapping, a second-level page of the "操作" panel.
@@ -49,6 +51,7 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
   void initState() {
     super.initState();
     final app = ref.read(appControllerProvider);
+    _appController = app;
     final deviceId = widget.request.targetDeviceId;
     final profile = app.sessionProfileFor(deviceId);
     _session = RemoteSessionController(
@@ -65,13 +68,22 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
       },
     );
     _signals = SessionSignals(_session);
+    _session.addListener(_onSessionStateChanged);
 
     unawaited(_loadTouchLayouts());
     scheduleMicrotask(_startConnect);
   }
 
+  void _onSessionStateChanged() {
+    if (_session.phase == SessionPhase.ended || _session.phase == SessionPhase.failed) {
+      _appController.setRemoteSessionActive(false);
+    }
+  }
+
   Future<void> _startConnect() async {
+    if (!mounted || _closing) return;
     final app = ref.read(appControllerProvider);
+    app.setRemoteSessionActive(true);
     app.recordConnectionHistory(
       deviceId: widget.request.targetDeviceId,
       deviceName: widget.request.targetDeviceName,
@@ -115,13 +127,18 @@ class _RemoteSessionPageState extends ConsumerState<RemoteSessionPage> {
 
   @override
   void dispose() {
+    _session.removeListener(_onSessionStateChanged);
+    _appController.setRemoteSessionActive(false);
     _signals.dispose();
     _session.dispose();
     super.dispose();
   }
 
   Future<void> _exitSession() async {
+    if (_closing) return;
+    _closing = true;
     await _session.disconnect();
+    _appController.setRemoteSessionActive(false);
     if (mounted) Navigator.of(context).pop();
   }
 

@@ -79,18 +79,17 @@ jobs:
           基于 Osmium v1.3.1 同步增强发行版，主打 **Windows 无人值守被控端 + Android 移动端协同**，支持无画面双向文件传输与 TCP/UDP 端口转发。
 
           ### 本版更新亮点
-          - **修复版本号显示与覆盖升级掉登录**：
-            - 修复 Android 安装包版本号未递增及关于页未显示版本的问题，双端统一同步至 \`${TAG}\`（Windows \`1.3.1.1\` / Android \`1.3.1-plus.1\`，\`versionCode=14\`）；
-            - 修复 Android 覆盖更新后因系统 Keystore / Auto Backup 导致 \`EncryptedSharedPreferences\` 解密失败掉登录的问题（关闭 \`allowBackup\`、新增应用私有备份兜底与自动自愈、冷启动读取超时放宽至 5s）；
-            - 修复 Windows 会话文件非原子写入与非 JSON 403 误清空登录态的问题，并修正安装器升级检测自启/服务注册表键位。
-          - **同步上游 Osmium v1.3.1 核心增强**：
-            - **Windows 远程连入自动唤醒显示器与会话保活**：支持 \`PowerCreateRequest\` 保持常亮、连接前自动探测并唤醒息屏显示器，可在设置页自由开关；
-            - **竖屏/旋转显示器采集修复**（上游 #26）、**WAN 多档自适应码率/分辨率策略**、**编码器卡死快速恢复**、**Android HDR 色彩空间与关键帧重配置保护**；
-            - **NAT 穿透优化**（对称型 NAT 预测端口探测与 STUN 映射地址校验）及 **Android 13+ 媒体/存储权限适配**。
-          - **保留全部 Osmium Plus 增强特性**：
-            - 独立包名 \`com.solitudeit.osmium_plus\` + 固定正式发布签名（SHA-256：\`87:8F:9B:F9:D3:1B:FD:80:E5:09:C5:A1:C1:2A:2E:D8:A2:27:FB:DD:62:E0:97:93:AD:D9:03:62:AA:3A:FC:D7\`），与原版共存并支持覆盖升级；
-            - 专属 \`Solitudeit/Osmium-Plus\` 更新检查通道、右侧工具栏全宽触控热区优化；
-            - 无画面直连/中继双向文件传输（「此电脑」简洁列表浏览、\`.part\` 断点续传）与无人值守 TCP/UDP 端口转发（\`UdpTunnel 0x53\`）。
+          - **彻底修复无画面连接报 \`INVALID_ACCESS_CODE\`**：
+            - 修复手机端无画面 Aux-Only（直连文件传输 / 无画面端口转发）中 \`boundAuth\` HMAC 域分隔符与电脑端不一致导致的鉴权失败；
+            - 补齐无画面连接前的 \`ltoken\` 自动刷新与 \`session_confirm\` 会话确认。
+          - **大幅增强手机端切后台抗断连与保活能力**：
+            - 接入 Android \`ConnectionService\`（\`specialUse\` 前台服务 + \`PARTIAL_WAKE_LOCK\`）与 \`VideoSurfaceBridge.setRendering\` 切后台解绑渲染/回前台秒恢复机制，切换到浏览器访问映射网页或切回桌面不再立即断开远程画面与端口转发；
+            - 为无画面后台通道服务 \`OsmiumTunnelService\` 增加 \`PARTIAL_WAKE_LOCK\`，同步上游信令心跳 \`sessionIds\` 保活，并将双端直连/中继心跳静默超时放宽至 30~45 秒。
+          - **优化端口映射文案与一键访问体验**：
+            - 双端表单改为先填「被控端服务地址与端口」、再填「映射到本机（手机）的访问端口」，规则列表明确标注 \`被控端 -> 本机\`；
+            - TCP 规则默认支持一键「浏览器打开」与「复制本机地址」（无画面页与远程画面内侧边栏双入口均支持）。
+          - **保留全部 v1.3.1 上游同步与 Osmium Plus 增强特性**：
+            - Windows 远程连入自动唤醒显示器、竖屏采集修复、WAN 自适应/HDR 保护、登录态覆盖升级持久化、独立包名 \`com.solitudeit.osmium_plus\` 与专属 \`Solitudeit/Osmium-Plus\` 更新通道。
 
           ### 安装包说明
           - \`OsmiumPlus-Setup-${TAG}-win-x64.exe\`：Windows 10/11 (x64) 安装包

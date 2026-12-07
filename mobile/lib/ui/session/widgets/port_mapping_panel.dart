@@ -7,6 +7,7 @@ import 'package:flutter_miuix/miuix.dart';
 import 'package:osmium_mobile/core/models/port_mapping_rule.dart';
 import 'package:osmium_mobile/core/theme/osmium_motion.dart';
 import 'package:osmium_mobile/core/theme/osmium_theme.dart';
+import 'package:osmium_mobile/services/session/device_aux_session_manager.dart';
 import 'package:osmium_mobile/services/session/port_mapping_client.dart';
 import 'package:osmium_mobile/services/session/remote_session_controller.dart';
 import 'package:osmium_mobile/services/storage/port_mapping_store.dart';
@@ -506,7 +507,7 @@ class _PortMappingPanelState extends State<PortMappingPanel>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '→ ${rule.targetAddress}:${rule.targetPort}',
+                    '被控端 ${rule.targetAddress}:${rule.targetPort} → 本机 :${rule.localPort}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: OsmiumTheme.monoStyle(
@@ -519,6 +520,39 @@ class _PortMappingPanelState extends State<PortMappingPanel>
                 ],
               ),
             ),
+            if (enabled && !rule.isUdp) ...[
+              SessionIconButton(
+                icon: Icons.open_in_browser_rounded,
+                size: 28,
+                iconSize: 16,
+                onTap: () {
+                  final scheme = rule.openScheme.isNotEmpty ? rule.openScheme : 'http';
+                  DeviceAuxSessionManager.openUrlExternally(
+                    '$scheme://127.0.0.1:${rule.localPort}',
+                  );
+                },
+              ),
+              const SizedBox(width: 2),
+            ],
+            if (enabled) ...[
+              SessionIconButton(
+                icon: Icons.copy_rounded,
+                size: 28,
+                iconSize: 15,
+                onTap: () {
+                  Clipboard.setData(
+                    ClipboardData(text: '127.0.0.1:${rule.localPort}'),
+                  );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('已复制 127.0.0.1:${rule.localPort}'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 4),
+            ],
             if (busy)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6),
@@ -615,6 +649,10 @@ class _RuleDialogState extends State<_RuleDialog> {
         localPort: localPort,
         targetAddress: address,
         targetPort: targetPort,
+        protocol: existing?.protocol ?? 'tcp',
+        bindAddress: existing?.bindAddress ?? '127.0.0.1',
+        autoStart: existing?.autoStart ?? false,
+        openScheme: existing?.openScheme ?? 'http',
       ),
     );
   }
@@ -645,18 +683,21 @@ class _RuleDialogState extends State<_RuleDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _field(
-                controller: _localPort,
-                label: context.l10n.localPort,
-                hint: context.l10n.eG8080,
-                digits: true,
+                controller: _targetAddress,
+                label: '被控端服务地址（本机填 127.0.0.1）',
               ),
-              const SizedBox(height: 10),
-              _field(controller: _targetAddress, label: context.l10n.targetAddress),
               const SizedBox(height: 10),
               _field(
                 controller: _targetPort,
-                label: context.l10n.targetPort,
+                label: '被控端服务端口',
                 hint: context.l10n.eG80,
+                digits: true,
+              ),
+              const SizedBox(height: 10),
+              _field(
+                controller: _localPort,
+                label: '映射到本机的访问端口',
+                hint: context.l10n.eG8080,
                 digits: true,
               ),
               const SizedBox(height: 10),

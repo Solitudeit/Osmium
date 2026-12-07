@@ -1,0 +1,5 @@
+<resources>
+    <string name="connection_channel">Osmium Plus connection</string>
+    <string name="connection_online">Staying connected</string>
+    <string name="connection_active">Remote session active</string>
+</resources>

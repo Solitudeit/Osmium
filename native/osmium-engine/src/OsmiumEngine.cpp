@@ -2733,8 +2733,8 @@ namespace
 
         const uint64_t clientKeepaliveTimeoutMs = ctx->transport->GetTransportRoute() ==
                                                   static_cast<int32_t>(osmium::TransportRoute::CloudRelay)
-                                                      ? 35000
-                                                      : 15000;
+                                                      ? 45000
+                                                      : 30000;
 
 
         const bool inputSyncPeer = (ctx->transport->GetPeerCaps() & proto::kPeerCapInputStateSync) != 0;
@@ -6117,7 +6117,7 @@ namespace
     {
         if (!ctx || !ctx->transport) return;
         constexpr uint64_t kPingIntervalMs = 2000ULL;
-        constexpr uint64_t kSilenceTimeoutMs = 20000ULL;
+        constexpr uint64_t kSilenceTimeoutMs = 45000ULL;
         uint64_t lastPingMs = 0;
         uint64_t lastRxMs = NowMillis();
         std::vector<uint8_t> plain;

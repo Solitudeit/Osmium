@@ -386,7 +386,7 @@ namespace
             }
 
             const auto timeoutMs = ctx->transport->GetRoute() == static_cast<int32_t>(TransportRoute::CloudRelay)
-                ? 35000ULL : 20000ULL;
+                ? 45000ULL : 35000ULL;
             if (nowMs - lastRxMs > timeoutMs)
             {
                 ctx->sessionActive.store(false, std::memory_order_release);
@@ -1229,7 +1229,7 @@ extern "C"
     void AuxRecvLoop(MobileSessionContext* ctx)
     {
         constexpr uint64_t kPingIntervalMs = 2000ULL;
-        constexpr uint64_t kSilenceTimeoutMs = 20000ULL;
+        constexpr uint64_t kSilenceTimeoutMs = 45000ULL;
         uint64_t lastPingMs = 0;
         uint64_t lastRxMs = MobileTransport::NowMillis();
         std::vector<uint8_t> plain;

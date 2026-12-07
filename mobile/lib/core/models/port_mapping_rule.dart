@@ -1,5 +1,3 @@
-import 'package:osmium_mobile/core/i18n/osmium_l10n.dart';
-
 /// One "listen locally, forward to the host" rule, matching the desktop
 /// port mapping page so both platforms share TCP + UDP + LAN-bind semantics.
 class PortMappingRule {
@@ -97,13 +95,9 @@ class PortMappingRule {
   }
 
   String get summary {
-    final base = OsmiumI18n.current.portMappingSummary(
-      localPort,
-      targetAddress,
-      targetPort,
-    );
     final proto = isUdp ? '[UDP] ' : '[TCP] ';
-    final bindTag = isWildcardBind ? ' (LAN 0.0.0.0)' : '';
-    return '$proto$base$bindTag';
+    final localHost = isWildcardBind ? '0.0.0.0' : '127.0.0.1';
+    final bindTag = isWildcardBind ? ' (LAN)' : '';
+    return '${proto}被控端 $targetAddress:$targetPort → 本机 $localHost:$localPort$bindTag';
   }
 }

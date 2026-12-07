@@ -202,6 +202,11 @@ class MainActivity : FlutterActivity() {
                 "getDeviceBrandModel" -> {
                     result.success(resolveDeviceBrandModel())
                 }
+                "setConnectionPresence" -> {
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    val sessionActive = call.argument<Boolean>("sessionActive") == true
+                    result.success(ConnectionService.update(this, enabled, sessionActive))
+                }
                 "getInitialDeepLink" -> {
                     val link = initialDeepLink
                     initialDeepLink = null
@@ -515,7 +520,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        surfaceBridge?.setRendering(true)
+    }
+
+    override fun onStop() {
+        surfaceBridge?.setRendering(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        ConnectionService.update(this, false, false)
         storageBridge?.closeAll()
         storageBridge = null
         setLowLatencyWifiLock(false)

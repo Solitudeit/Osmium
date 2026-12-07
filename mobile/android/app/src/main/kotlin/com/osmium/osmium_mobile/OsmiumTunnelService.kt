@@ -13,6 +13,7 @@ import android.net.Network
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -76,6 +77,30 @@ class OsmiumTunnelService : Service() {
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastNetworkHandle: Long? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    private fun acquireWakeLock() {
+        try {
+            if (wakeLock?.isHeld != true) {
+                wakeLock = getSystemService(PowerManager::class.java)
+                    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OsmiumPlus:UtilityTunnel")
+                    ?.apply {
+                        setReferenceCounted(false)
+                        acquire()
+                    }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        } finally {
+            wakeLock = null
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -86,12 +111,14 @@ class OsmiumTunnelService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                releaseWakeLock()
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_DISCONNECT_ALL -> {
                 emitEvent("disconnect_all")
+                releaseWakeLock()
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
@@ -109,6 +136,7 @@ class OsmiumTunnelService : Service() {
                 } else {
                     startForeground(NOTIFICATION_ID, notification)
                 }
+                acquireWakeLock()
                 return START_STICKY
             }
         }
@@ -121,6 +149,7 @@ class OsmiumTunnelService : Service() {
     }
 
     override fun onDestroy() {
+        releaseWakeLock()
         unregisterNetworkMonitor()
         super.onDestroy()
     }

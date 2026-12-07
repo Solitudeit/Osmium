@@ -79,7 +79,7 @@ internal static class UpdateService
         using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
         request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
         request.Headers.TryAddWithoutValidation("User-Agent",
-            $"OsmiumPlus/{(string.IsNullOrWhiteSpace(currentVersion) ? "1.3.1.1" : currentVersion.Trim())}");
+            $"OsmiumPlus/{(string.IsNullOrWhiteSpace(currentVersion) ? "1.3.1.2" : currentVersion.Trim())}");
 
         using var response = await Client.SendAsync(request, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();

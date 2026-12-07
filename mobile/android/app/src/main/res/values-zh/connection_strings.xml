@@ -1,0 +1,5 @@
+<resources>
+    <string name="connection_channel">Osmium Plus 连接保活</string>
+    <string name="connection_online">正在保持在线</string>
+    <string name="connection_active">远程会话正在后台保活运行</string>
+</resources>

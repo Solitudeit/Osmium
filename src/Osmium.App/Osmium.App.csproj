@@ -8,9 +8,9 @@
         <AssemblyName>Osmium</AssemblyName>
         <Product>Osmium Plus</Product>
         <Description>Osmium Plus Remote Desktop</Description>
-        <Version>1.3.1.1</Version>
-        <AssemblyVersion>1.3.1.1</AssemblyVersion>
-        <FileVersion>1.3.1.1</FileVersion>
+        <Version>1.3.1.2</Version>
+        <AssemblyVersion>1.3.1.2</AssemblyVersion>
+        <FileVersion>1.3.1.2</FileVersion>
         <Copyright>Copyright © 2026 Solitudeit (Based on Osmium, Copyright © 2026 Dev. CodeCubist, MIT License)</Copyright>
         <DefaultLanguage>zh-CN</DefaultLanguage>
         <SatelliteResourceLanguages>zh-CN;zh-Hans;en-US</SatelliteResourceLanguages>

@@ -118,7 +118,9 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
           setState(() => _error = err);
         }
       } else {
-        _lease?.session.portMapping.stop(rule.id);
+        final active = _lease?.session ??
+            ref.read(deviceAuxSessionManagerProvider).getActiveSession(widget.deviceId);
+        active?.portMapping.stop(rule.id);
       }
       await ref.read(deviceAuxSessionManagerProvider).syncForegroundService();
     } finally {
@@ -141,7 +143,7 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
     );
     var protocol = existing?.protocol ?? 'tcp';
     var bindAddress = existing?.bindAddress ?? '127.0.0.1';
-    var openScheme = existing?.openScheme ?? '';
+    var openScheme = existing?.openScheme ?? 'http';
     var autoStart = existing?.autoStart ?? false;
 
     final saved = await showDialog<PortMappingRule>(
@@ -175,14 +177,28 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                TextField(
+                  controller: hostCtrl,
+                  decoration: const InputDecoration(
+                    labelText: '被控端服务地址（电脑本机填 127.0.0.1）',
+                  ),
+                ),
+                TextField(
+                  controller: targetCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: '被控端服务端口（如电脑网站端口 80 / 8080）',
+                  ),
+                ),
+                const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: bindAddress == '0.0.0.0' ? '0.0.0.0' : '127.0.0.1',
                   decoration: const InputDecoration(
-                    labelText: '本机监听地址',
+                    labelText: '映射到手机的监听地址',
                     helperText: '0.0.0.0 供局域网共享，切换 Wi-Fi 时自动停止',
                   ),
                   items: const [
-                    DropdownMenuItem(value: '127.0.0.1', child: Text('127.0.0.1（仅本机）')),
+                    DropdownMenuItem(value: '127.0.0.1', child: Text('127.0.0.1（仅本机访问）')),
                     DropdownMenuItem(value: '0.0.0.0', child: Text('0.0.0.0（局域网共享）')),
                   ],
                   onChanged: (v) {
@@ -192,16 +208,9 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
                 TextField(
                   controller: localCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '本机端口'),
-                ),
-                TextField(
-                  controller: hostCtrl,
-                  decoration: const InputDecoration(labelText: '远端目标地址（127.0.0.1 或局域网 IP）'),
-                ),
-                TextField(
-                  controller: targetCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '远端目标端口'),
+                  decoration: const InputDecoration(
+                    labelText: '映射到手机的访问端口（访问 127.0.0.1:此端口）',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
@@ -274,7 +283,9 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
     if (saved == null) return;
     final updated = _rules.toList();
     if (existing != null) {
-      _lease?.session.portMapping.stop(existing.id);
+      final active = _lease?.session ??
+          ref.read(deviceAuxSessionManagerProvider).getActiveSession(widget.deviceId);
+      active?.portMapping.stop(existing.id);
       final idx = updated.indexWhere((r) => r.id == existing.id);
       if (idx >= 0) {
         updated[idx] = saved;
@@ -290,7 +301,9 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
   }
 
   Future<void> _deleteRule(PortMappingRule rule) async {
-    _lease?.session.portMapping.stop(rule.id);
+    final active = _lease?.session ??
+        ref.read(deviceAuxSessionManagerProvider).getActiveSession(widget.deviceId);
+    active?.portMapping.stop(rule.id);
     final updated = _rules.where((r) => r.id != rule.id).toList();
     await _store.save(widget.deviceId, updated);
     if (!mounted) return;
@@ -330,6 +343,16 @@ class _DevicePortMappingPageState extends ConsumerState<DevicePortMappingPage> {
           children: [
             if (_connecting)
               const LinearProgressIndicator(minHeight: 3),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Text(
+                '将被控电脑上的端口映射到手机本地使用：开启规则后，直接在手机浏览器访问 http://127.0.0.1:本机端口（后台会自动保活不断连）。',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
             if (_error != null)
               Container(
                 width: double.infinity,

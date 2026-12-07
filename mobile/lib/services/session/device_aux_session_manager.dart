@@ -6,7 +6,6 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:osmium_mobile/core/models/device_identity.dart';
@@ -101,6 +100,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
     required this.engine,
     required this.getSettings,
     required this.getLtoken,
+    this.refreshLtoken,
   }) {
     if (Platform.isAndroid) {
       _tunnelEventSub = _tunnelEvents
@@ -120,6 +120,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
   final OsmiumEngine engine;
   final OsmiumSettings Function() getSettings;
   final String Function() getLtoken;
+  final Future<String?> Function()? refreshLtoken;
 
   final Map<String, _DeviceAuxEntry> _entries = <String, _DeviceAuxEntry>{};
   StreamSubscription<dynamic>? _tunnelEventSub;
@@ -402,12 +403,23 @@ class DeviceAuxSessionManager extends ChangeNotifier {
 
     try {
       final relayOnly = settings.connectionMode == RemoteConnectionMode.relayOnly;
+      var ltoken = getLtoken();
+      if (sameAccountConnect &&
+          (ltoken.isEmpty || !signaling.isAccountAuthenticated) &&
+          refreshLtoken != null) {
+        final refreshed = await refreshLtoken!();
+        if (refreshed != null && refreshed.isNotEmpty) {
+          ltoken = refreshed;
+        } else {
+          ltoken = getLtoken();
+        }
+      }
       final sent = signaling.sendConnectRequest(
         sessionId: sessionId,
         targetDeviceId: targetDeviceId,
         clientPublicKeyBase64: base64Encode(keyPair.publicKeySpkiDer),
         enableEncryption: settings.enableEncryption,
-        ltoken: getLtoken(),
+        ltoken: ltoken,
         sameAccountConnect: sameAccountConnect,
         viewOnly: false,
         relayOnly: relayOnly,
@@ -465,11 +477,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
       final localCandidatesJson = effectiveRelayOnly ? '[]' : created.candidatesJson;
 
       final signalingTag = challenge.boundAuth
-          ? Uint8List.fromList(
-              crypto.Hmac(crypto.sha256, material.aesKey32)
-                  .convert(<int>[...utf8.encode('OSM1-SIG-AUTH'), ...material.authTag32])
-                  .bytes,
-            )
+          ? material.bindSignalingAuthTag()
           : material.authTag32;
 
       signaling.sendConnectAuth(
@@ -806,6 +814,7 @@ class DeviceAuxSessionManager extends ChangeNotifier {
       if (sessionHandle == null) {
         return (ok: false, error: 'Failed to start native Aux-Only session', session: null);
       }
+      signaling.sendSessionConfirm(sessionId: sessionId);
 
       final ownedTransport = transport;
       final ownedSession = sessionHandle;

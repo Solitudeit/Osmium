@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osmium_mobile/core/models/port_mapping_rule.dart';
+import 'package:osmium_mobile/services/engine/osmium_engine.dart';
 import 'package:osmium_mobile/services/session/aux_channel.dart';
 import 'package:osmium_mobile/services/session/file_workspace_client.dart';
 import 'package:osmium_mobile/services/session/port_mapping_client.dart';
@@ -248,6 +251,23 @@ void main() {
       expect(MobileUpdateService.isNewerTag('v1.3.0-plus.3', 'v1.3.0-plus.3'), isFalse);
       expect(MobileUpdateService.isNewerTag('v1.3.0-plus.2', 'v1.3.0-plus.3'), isFalse);
       expect(MobileUpdateService.isNewerTag('v1.3.1-plus.1', 'v1.3.0-plus.9'), isTrue);
+      expect(MobileUpdateService.isNewerTag('v1.3.1-plus.2', 'v1.3.1-plus.1'), isTrue);
+    });
+  });
+
+  group('Headless Aux-Only bound auth tag parity', () {
+    test('bindSignalingAuthTag matches OSM1-CONNECT-AUTH-V2 domain separator', () {
+      final aesKey = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+      final authTag = Uint8List.fromList(List<int>.generate(32, (i) => 255 - i));
+      final material = DerivedSessionMaterial(aesKey32: aesKey, authTag32: authTag);
+
+      final expected = Uint8List.fromList(
+        crypto.Hmac(crypto.sha256, aesKey).convert(<int>[
+          ...ascii.encode('OSM1-CONNECT-AUTH-V2'),
+          ...authTag,
+        ]).bytes,
+      );
+      expect(material.bindSignalingAuthTag(), equals(expected));
     });
   });
 }

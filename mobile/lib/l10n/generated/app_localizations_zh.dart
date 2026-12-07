@@ -629,7 +629,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get listensOnlyOn127001AndLetsTheHostConnectToTheTar =>
-      '只监听本机 127.0.0.1，由被控端连接目标地址';
+      '将被控端服务映射到本机 127.0.0.1 访问，开启后可用本机浏览器直连';
 
   @override
   String get addRule => '新增规则';
@@ -645,7 +645,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noRulesYetAddOneToForwardALocalPortToAnAddressOn =>
-      '还没有规则。新增一条后，本机的端口会被转发到被控端的地址。';
+      '还没有规则。添加后可将远端被控机的服务端口映射到本地访问（例如手机浏览器访问 http://127.0.0.1:端口）。';
 
   @override
   String get localPortMustBeBetween1And65535 => '本机端口需在 1-65535 之间';

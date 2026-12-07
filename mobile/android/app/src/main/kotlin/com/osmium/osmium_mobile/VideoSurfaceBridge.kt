@@ -8,6 +8,7 @@ class VideoSurfaceBridge(
     private val onSurfaceHandleChanged: (Long) -> Unit
 ) {
     private var producer: TextureRegistry.SurfaceProducer? = null
+    private var rendering = true
     private var currentSurfaceHandle: Long = 0L
     private var boundSurface: Surface? = null
 
@@ -30,6 +31,7 @@ class VideoSurfaceBridge(
             }
 
             override fun onSurfaceCleanup() {
+                if (producer !== prod) return
                 releaseNativeHandle()
                 onSurfaceHandleChanged(0L)
             }
@@ -42,29 +44,37 @@ class VideoSurfaceBridge(
         )
     }
 
-    private fun rebindSurface(prod: TextureRegistry.SurfaceProducer) {
-        releaseNativeHandle()
+    private fun rebindSurface(prod: TextureRegistry.SurfaceProducer, force: Boolean = false) {
+        if (!rendering || producer !== prod) return
         val surf = prod.surface
-        if (surf.isValid) {
-            boundSurface = surf
-            currentSurfaceHandle = nativeRegisterSurface(surf)
-            onSurfaceHandleChanged(currentSurfaceHandle)
+        if (!surf.isValid || (!force && surf === boundSurface && currentSurfaceHandle != 0L)) return
+        releaseNativeHandle()
+        boundSurface = surf
+        currentSurfaceHandle = nativeRegisterSurface(surf)
+        onSurfaceHandleChanged(currentSurfaceHandle)
+    }
+
+    fun setRendering(enabled: Boolean) {
+        if (rendering == enabled) return
+        rendering = enabled
+        if (enabled) {
+            producer?.let { rebindSurface(it) }
+        } else {
+            releaseNativeHandle()
+            onSurfaceHandleChanged(0L)
         }
     }
 
     fun rebindCurrentSurface(): Long {
         val prod = producer ?: return 0L
-        rebindSurface(prod)
+        rebindSurface(prod, force = true)
         return currentSurfaceHandle
     }
 
     fun resizeSurface(width: Int, height: Int) {
         val prod = producer ?: return
         prod.setSize(width.coerceAtLeast(16), height.coerceAtLeast(16))
-        val surf = prod.surface
-        if (surf.isValid && (surf !== boundSurface || currentSurfaceHandle == 0L)) {
-            rebindSurface(prod)
-        }
+        rebindSurface(prod)
     }
 
     private fun releaseNativeHandle() {
@@ -77,8 +87,9 @@ class VideoSurfaceBridge(
     }
 
     fun destroySurface() {
-        releaseNativeHandle()
-        producer?.release()
+        val old = producer
         producer = null
+        releaseNativeHandle()
+        old?.release()
     }
 }

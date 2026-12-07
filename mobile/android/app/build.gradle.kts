@@ -28,7 +28,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = flutter.versionCode
-        versionName = "1.3.1-plus.1"
+        versionName = "1.3.1-plus.2"
 
         // Flutter assigns ABI filters to each split when --split-per-abi is set.
         if (providers.gradleProperty("split-per-abi").orNull != "true") {
