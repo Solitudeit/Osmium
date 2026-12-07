@@ -688,7 +688,9 @@ public sealed class AuxTransferChannel : IDisposable
                         continue;
                     }
 
-                    if (now - tr.LastActivityMs >= IdleTimeoutMs)
+                    bool isRelayRoute = GetTransportRoute?.Invoke() == 4;
+                    int effectiveIdleTimeout = isRelayRoute ? 35000 : IdleTimeoutMs;
+                    if (now - tr.LastActivityMs >= effectiveIdleTimeout)
                     {
                         FailOutgoingLocked(tr, AuxTransferRejectReason.IoError, "Transfer timed out");
                         continue;
@@ -819,21 +821,28 @@ public sealed class AuxTransferChannel : IDisposable
         }
 
         // Work in rounds so concurrent files and control packets share the pump.
+        // On Cloud Relay (WebSocket/TCP), keep the in-flight window gentle (~37 KB) and
+        // retransmit conservative (4s) so relay pacing never hits OsmiumRelay's 2 MB cap.
+        bool isRelay = GetTransportRoute?.Invoke() == 4;
+        int effectiveWindow = isRelay ? 32 : WorkspaceWindowSize;
+        int maxBurst = isRelay ? 8 : 32;
+        int effectiveRetransmitMs = isRelay ? 4000 : _chunkRetransmitMs;
+
         int sent = 0;
         long retryEnd = Math.Min(tr.NextReadSeq, tr.BaseSeq + SackRange + 1);
-        for (long seq = tr.BaseSeq; seq < retryEnd && sent < 32; seq++)
+        for (long seq = tr.BaseSeq; seq < retryEnd && sent < maxBurst; seq++)
         {
             var entry = tr.InFlight[seq];
-            if (entry.Acked || now - entry.LastSentMs < _chunkRetransmitMs) continue;
+            if (entry.Acked || now - entry.LastSentMs < effectiveRetransmitMs) continue;
             if (!TransmitTransferChunkPacket(tr.TransferId, seq, entry.Crc32, entry.Payload)) return false;
             entry.LastSentMs = now;
             sent++;
         }
 
-        long end = Math.Min(tr.TotalChunks, tr.BaseSeq + WorkspaceWindowSize);
+        long end = Math.Min(tr.TotalChunks, tr.BaseSeq + effectiveWindow);
         try
         {
-            while (tr.NextReadSeq < end && sent < 32)
+            while (tr.NextReadSeq < end && sent < maxBurst)
             {
                 long seq = tr.NextReadSeq;
                 if (!tr.InFlight.TryGetValue(seq, out var entry))
@@ -853,7 +862,7 @@ public sealed class AuxTransferChannel : IDisposable
         {
             FailOutgoingLocked(tr, AuxTransferRejectReason.IoError, ex.Message);
         }
-        return sent == 32 && tr.NextReadSeq < end;
+        return sent == maxBurst && tr.NextReadSeq < end;
     }
 
     private void HandleFeatureConfigPacket(ReadOnlySpan<byte> data)

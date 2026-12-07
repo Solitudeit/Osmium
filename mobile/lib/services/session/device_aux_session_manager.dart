@@ -13,6 +13,7 @@ import 'package:osmium_mobile/core/models/osmium_settings.dart';
 import 'package:osmium_mobile/services/engine/native_bindings.dart';
 import 'package:osmium_mobile/services/engine/osmium_engine.dart';
 import 'package:osmium_mobile/services/session/aux_channel.dart';
+import 'package:osmium_mobile/services/session/community_relay_connection.dart';
 import 'package:osmium_mobile/services/session/port_mapping_client.dart';
 import 'package:osmium_mobile/services/signaling/signaling_client.dart';
 
@@ -529,67 +530,219 @@ class DeviceAuxSessionManager extends ChangeNotifier {
         }
       }
 
+      Uri buildRelayUri({
+        required String relayPath,
+        required String relayToken,
+        String? routeId,
+      }) {
+        final trimmed = relayPath.trim();
+        final query = <String, String>{
+          'sessionId': sessionId,
+          'role': 'client',
+          if (routeId == null || routeId.isEmpty)
+            'token': relayToken
+          else
+            'routeId': routeId,
+          'flow': '1',
+        };
+        if (trimmed.startsWith('wss://') ||
+            trimmed.startsWith('ws://') ||
+            trimmed.startsWith('https://') ||
+            trimmed.startsWith('http://')) {
+          final parsed = Uri.parse(trimmed);
+          final wsScheme = (parsed.scheme == 'http' || parsed.scheme == 'ws')
+              ? 'ws'
+              : 'wss';
+          final normalizedPath = parsed.path.isEmpty || parsed.path == '/'
+              ? '/relay'
+              : parsed.path;
+          return parsed.replace(
+            scheme: wsScheme,
+            path: normalizedPath,
+            queryParameters: query,
+          );
+        }
+        final baseUri = Uri.parse(
+          SignalingClient.normalizeServerUrl(signaling.serverUrl),
+        );
+        final normalizedPath = trimmed.isEmpty
+            ? '/relay'
+            : (trimmed.startsWith('/') ? trimmed : '/$trimmed');
+        return baseUri.replace(path: normalizedPath, queryParameters: query);
+      }
+
       Future<bool> connectRelay() async {
         if (settings.connectionMode == RemoteConnectionMode.directOnly) {
           return false;
         }
+        RelayFallbackEvent? allocation;
         var token = bridge.relayToken;
         var path = bridge.relayPath.isNotEmpty ? bridge.relayPath : '/relay';
         if (token.isEmpty) {
           signaling.sendRelayFallback(sessionId: sessionId);
           try {
-            final rf = await relayCompleter.future.timeout(const Duration(seconds: 8));
+            final rf = await relayCompleter.future
+                .timeout(const Duration(seconds: 12));
+            if (rf.unavailable) return false;
+            allocation = rf;
             token = rf.relayToken;
             if (rf.relayPath.isNotEmpty) path = rf.relayPath;
           } catch (_) {}
         }
         if (token.isEmpty || transport == null) return false;
         final activeTransport = transport;
-        final baseUri = Uri.parse(
-          SignalingClient.normalizeServerUrl(signaling.serverUrl),
+        final uri = buildRelayUri(
+          relayPath: path,
+          relayToken: token,
+          routeId: allocation?.routeId,
         );
-        final trimmedPath = path.trim();
-        final normalizedPath = trimmedPath.isEmpty
-            ? '/relay'
-            : (trimmedPath.startsWith('/') ? trimmedPath : '/$trimmedPath');
-        final uri = baseUri.replace(
-          path: normalizedPath,
-          queryParameters: <String, String>{
-            'sessionId': sessionId,
-            'role': 'client',
-            'token': token,
-          },
-        );
+        final headers = relayAdmissionHeaders(allocation, token);
         try {
-          relayWs = await WebSocket.connect(uri.toString())
-              .timeout(const Duration(seconds: 10));
-          engine.enableRelay(
-            transport: activeTransport,
-            sessionToken16: sessionToken,
-            label: 'aux-relay',
+          final ws = await openVerifiedRelaySocket(
+            uri,
+            allocation?.node?.address,
+            () => WebSocket.connect(uri.toString(), headers: headers),
+            headers,
           );
-          relayWs!.listen((data) {
-            if (data is List<int>) {
-              engine.pushRelayBatch(activeTransport, Uint8List.fromList(data));
+          relayWs = ws;
+          final inbound = await authenticateRelayNode(signaling, ws, allocation);
+
+          var bound = false;
+          bool bindNative() {
+            if (!bound) {
+              if (!engine.enableRelay(
+                transport: activeTransport,
+                sessionToken16: sessionToken,
+                label: 'aux-relay',
+              )) {
+                return false;
+              }
+              bound = true;
             }
-          });
+            return true;
+          }
+
+          final peerReady = Completer<bool>();
+          var mediaAllowed = allocation == null;
+          var flowControl = false;
+          var receivedBytes = 0;
+          var lastAckBytes = 0;
+          var lastAckMs = 0;
+          final ackClock = Stopwatch()..start();
+
+          if (allocation == null) {
+            if (!peerReady.isCompleted) peerReady.complete(bindNative());
+          }
+
+          inbound.listen(
+            (dynamic data) {
+              if (!identical(relayWs, ws)) return;
+              if (data is String) {
+                try {
+                  final map = jsonDecode(data) as Map<String, dynamic>;
+                  if (map['type'] == 'relay_peer_ready' &&
+                      (allocation == null ||
+                          map['routeId'] == allocation.routeId)) {
+                    mediaAllowed = true;
+                    flowControl = map['flowControl'] == true;
+                    if (!peerReady.isCompleted) {
+                      peerReady.complete(bindNative());
+                    }
+                  }
+                } catch (_) {}
+              } else if (data is List<int>) {
+                if (!peerReady.isCompleted && data.length >= 10) {
+                  mediaAllowed = true;
+                  peerReady.complete(bindNative());
+                }
+                if (!mediaAllowed || !bound) return;
+                final bytes =
+                    data is Uint8List ? data : Uint8List.fromList(data);
+                engine.pushRelayBatch(activeTransport, bytes);
+                receivedBytes += bytes.length;
+                final now = ackClock.elapsedMilliseconds;
+                if (flowControl &&
+                    ws.readyState == WebSocket.open &&
+                    (lastAckBytes == 0 ||
+                        now - lastAckMs >= 20 ||
+                        receivedBytes - lastAckBytes >= 32 * 1024)) {
+                  try {
+                    ws.add('{"type":"relay_ack","bytes":$receivedBytes}');
+                  } catch (_) {}
+                  lastAckBytes = receivedBytes;
+                  lastAckMs = now;
+                }
+              }
+            },
+            onError: (_) {
+              if (!peerReady.isCompleted) peerReady.complete(false);
+            },
+            onDone: () {
+              if (!peerReady.isCompleted) peerReady.complete(false);
+            },
+            cancelOnError: true,
+          );
+
           relayPumpTimer?.cancel();
-          relayPumpTimer = Timer.periodic(const Duration(milliseconds: 5), (_) {
-            if (relayWs == null || relayWs!.readyState != WebSocket.open) {
+          relayPumpTimer = Timer.periodic(const Duration(milliseconds: 4), (_) {
+            if (!mediaAllowed ||
+                !identical(relayWs, ws) ||
+                ws.readyState != WebSocket.open) {
               return;
             }
-            for (var i = 0; i < 16; i++) {
+            final batch = BytesBuilder(copy: false);
+            var count = 0;
+            while (count < 32) {
               final pkt = engine.pollRelayOutgoing(activeTransport);
-              if (pkt == null) break;
-              final framed = Uint8List(2 + pkt.length);
-              ByteData.sublistView(framed).setUint16(0, pkt.length, Endian.little);
-              framed.setAll(2, pkt);
-              relayWs!.add(framed);
+              if (pkt == null || pkt.isEmpty) break;
+              final hdr = ByteData(2)..setUint16(0, pkt.length, Endian.little);
+              batch.add(hdr.buffer.asUint8List());
+              batch.add(pkt);
+              count++;
+              if (batch.length >= 32 * 1024) break;
+            }
+            if (batch.length > 0) {
+              try {
+                ws.add(batch.takeBytes());
+              } catch (_) {}
             }
           });
+
+          final ready = await peerReady.future.timeout(
+            const Duration(seconds: 12),
+            onTimeout: () {
+              if (!identical(relayWs, ws)) return false;
+              mediaAllowed = true;
+              return bindNative();
+            },
+          );
+          if (!ready) {
+            if (allocation != null) {
+              signaling.sendRelayRouteStatus(
+                allocation,
+                'failed',
+                reason: 'peer_ready_timeout',
+              );
+            }
+            relayPumpTimer?.cancel();
+            relayPumpTimer = null;
+            unawaited(ws.close());
+            if (identical(relayWs, ws)) relayWs = null;
+            return false;
+          }
+          if (allocation != null) {
+            signaling.sendRelayRouteStatus(allocation, 'connected');
+          }
           route = 4;
           return true;
         } catch (_) {
+          if (allocation != null) {
+            signaling.sendRelayRouteStatus(
+              allocation,
+              'failed',
+              reason: 'relay_unreachable',
+            );
+          }
           return false;
         }
       }

@@ -220,6 +220,12 @@ class AuxTransferChannel {
   Stream<AuxTransferProgressEvent> get progressStream => _progressCtrl.stream;
 
   int get transportRoute => _getTransportRoute?.call() ?? 0;
+  bool get _isRelayRoute => transportRoute == 4;
+  int get _effectiveWindowSize => _isRelayRoute ? 24 : _windowSize;
+  int get _effectiveMaxBurst => _isRelayRoute ? 6 : _maxBurst;
+  int get _effectiveStartRetransmitMs => _isRelayRoute ? 1500 : _startRetransmitMs;
+  int get _effectiveChunkRetransmitMs => _isRelayRoute ? 4000 : _chunkRetransmitMs;
+  int get _effectiveIdleTimeoutMs => _isRelayRoute ? 35000 : 18000;
 
   bool sendUdpTunnelPacket(Uint8List data) {
     if (_disposed || data.isEmpty) return false;
@@ -778,29 +784,32 @@ class AuxTransferChannel {
       }
 
       if (!tr.startAccepted) {
-        if (now - tr.createdMs >= 8000) {
+        if (now - tr.createdMs >= (_isRelayRoute ? 15000 : 8000)) {
           expiredOut.add(tr.id);
-        } else if (now - tr.lastStartSendMs >= _startRetransmitMs) {
+        } else if (now - tr.lastStartSendMs >= _effectiveStartRetransmitMs) {
           tr.lastStartSendMs = now;
           _sendTransferStart(tr);
         }
         continue;
       }
 
-      if (now - tr.lastActivityMs >= 18000) {
+      if (now - tr.lastActivityMs >= _effectiveIdleTimeoutMs) {
         expiredOut.add(tr.id);
         continue;
       }
 
       var burst = 0;
-      final winEnd = (tr.baseSeq + _windowSize).clamp(0, tr.totalChunks);
+      final winSize = _effectiveWindowSize;
+      final maxBurst = _effectiveMaxBurst;
+      final retransmitMs = _effectiveChunkRetransmitMs;
+      final winEnd = (tr.baseSeq + winSize).clamp(0, tr.totalChunks);
 
       for (var seq = tr.baseSeq;
-          seq < tr.nextSendSeq && burst < _maxBurst && _outgoing.containsKey(tr.id);
+          seq < tr.nextSendSeq && burst < maxBurst && _outgoing.containsKey(tr.id);
           seq++) {
         if (tr.acked.contains(seq)) continue;
         final last = tr.inFlightLastSentMs[seq] ?? 0;
-        if (now - last >= _chunkRetransmitMs) {
+        if (now - last >= retransmitMs) {
           if (_trySendTransferChunk(tr, seq, now)) {
             burst++;
           }
@@ -808,7 +817,7 @@ class AuxTransferChannel {
       }
 
       while (tr.nextSendSeq < winEnd &&
-          burst < _maxBurst &&
+          burst < maxBurst &&
           _outgoing.containsKey(tr.id)) {
         final seq = tr.nextSendSeq;
         if (_trySendTransferChunk(tr, seq, now)) {
@@ -827,7 +836,7 @@ class AuxTransferChannel {
     final expiredIn = <int>[];
     for (final inc in _incoming.values.toList()) {
       if (!_incoming.containsKey(inc.id)) continue;
-      if (now - inc.lastActivityMs >= 20000) {
+      if (now - inc.lastActivityMs >= (_isRelayRoute ? 40000 : 20000)) {
         expiredIn.add(inc.id);
         continue;
       }
@@ -916,7 +925,7 @@ class AuxTransferChannel {
     tr.prefetchRunning = true;
     unawaited(() async {
       try {
-        final winEnd = (tr.baseSeq + _windowSize).clamp(0, tr.totalChunks);
+        final winEnd = (tr.baseSeq + _effectiveWindowSize).clamp(0, tr.totalChunks);
         final batchEnd = (startSeq + 32).clamp(0, winEnd);
         var loadedAny = false;
         for (var seq = startSeq; seq < batchEnd; seq++) {
